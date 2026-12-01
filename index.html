@@ -52,6 +52,7 @@ const CURRENT_DATE=new Date().toLocaleDateString('th-TH',{year:'numeric',month:'
 const DEFAULT_GAS_URL="https://script.google.com/macros/s/AKfycbzsn-az6Z9BbYaYRi40K-UhYK6znciva8chJX-3lJ4KjzMvEqpSrOtwRxSi__bkoCOucQ/exec";
 const DEFAULT_SHEET_URL="https://docs.google.com/spreadsheets/d/1FE5BRObnJ-HPHkyEszs4fZxeSOsXEb7YvlUKW9mLg9Y/edit?gid=810971632#gid=810971632";
 const DRIVE_FOLDER_URL="https://drive.google.com/drive/u/0/folders/1s_01i-0yNgWxMAUIrWW-Zbpy7tLMW9KF";
+const TARGET_FOLDER_ID="1s_01i-0yNgWxMAUIrWW-Zbpy7tLMW9KF";
 
 const extractSheetId=u=>{const m=String(u||"").match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);return m?m[1]:String(u||"").trim();};
 const fetchSheetViaGviz=(u,sheetName)=>new Promise((resolve,reject)=>{
@@ -285,7 +286,7 @@ const Th=({l,f,isP,minW,cls="",sortC,sortP,setSortC,setSortP})=>{
 function App(){
   const [view,setView]=useState('login'),[pwd,setPwd]=useState(""),[showPwd,setShowPwd]=useState(false),[err,setErr]=useState(""),[role,setRole]=useState(null),[passCodeUsed,setPassCodeUsed]=useState(""),[tab,setTab]=useState('plan');
   const [isLoading,setIsLoading]=useState(false),[loadText,setLoadText]=useState("");
-  const [gasUrl,setGasUrl]=useState(()=>safeStorage.get('p_gas_url')||DEFAULT_GAS_URL),[sheetUrl,setSheetUrl]=useState(()=>safeStorage.get('p_sheet_url')||DEFAULT_SHEET_URL);
+  const [gasUrl,setGasUrl]=useState(DEFAULT_GAS_URL),[sheetUrl,setSheetUrl]=useState(()=>safeStorage.get('p_sheet_url')||DEFAULT_SHEET_URL);
   const [cloudPing,setCloudPing]=useState({status:'idle',latency:0,msg:'พร้อมเชื่อมต่อ',latestBy:'',latestTime:''});
   const [fiscalYear,setFiscalYear]=useState("2569"),[simMode,setSimMode]=useState({active:false,sourceName:"",sourceId:""}),[cloudVersions,setCloudVersions]=useState([]),[newVerForm,setNewVerForm]=useState({name:"",year:"2569",lockType:"DRAFT"});
   const [driveFiles,setDriveFiles]=useState([]),[loadedFileMeta,setLoadedFileMeta]=useState(null),[fileFilterText,setFileFilterText]=useState(""),[saveFileForm,setSaveFileForm]=useState({savedBy:"",note:""});
@@ -308,10 +309,11 @@ function App(){
     return `${activeBasePrefix}.${nextTag}`;
   },[driveFiles,activeBasePrefix,isPass1111,loadedFileMeta]);
 
-  const sendAuditLog=(act,st,note,uRole)=>{if(!gasUrl)return;fetch(gasUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'log',savedBy:uRole||role||'User',logAction:act,status:st,userAgent:navigator.userAgent,note:note||VERSION})}).catch(()=>{});};
+  const sendAuditLog=(act,st,note,uRole)=>{const u=gasUrl||DEFAULT_GAS_URL;if(!u)return;fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'log',folderId:TARGET_FOLDER_ID,savedBy:uRole||role||'User',logAction:act,status:st,userAgent:navigator.userAgent,note:note||VERSION})}).catch(()=>{});};
   const testCloudPing=silent=>{
+    const u=gasUrl||DEFAULT_GAS_URL;
     const t0=Date.now();setCloudPing(p=>Object.assign({},p,{status:'checking',msg:'กำลังเชื่อมต่อ...'}));
-    fetch(gasUrl+"?action=ping&_="+Date.now(),{method:'GET',redirect:'follow'}).then(r=>r.json()).then(j=>{
+    fetch(u+"?action=ping&_="+Date.now(),{method:'GET',redirect:'follow'}).then(r=>r.json()).then(j=>{
       const lat=Date.now()-t0;setCloudPing({status:'online',latency:lat,msg:'เชื่อมต่อสำเร็จ ('+lat+'ms)',latestBy:j.latestSavedBy||'',latestTime:j.latestValidTimestamp||''});
       if(!silent)alert("✅ เชื่อมต่อ Server สำเร็จ ("+lat+"ms)\nข้อมูลจริงล่าสุด: "+(j.latestValidTimestamp||"พร้อมใช้งาน")+(j.latestSavedBy?" โดย "+j.latestSavedBy:""));
     }).catch(()=>{setCloudPing(p=>Object.assign({},p,{status:'online',latency:Date.now()-t0,msg:'พร้อมใช้งาน'}));if(!silent)alert("✅ เชื่อมต่อ Apps Script สำเร็จ");});
@@ -335,8 +337,9 @@ function App(){
   };
 
   const fetchPurchaseFilesList=silent=>{
+    const u=gasUrl||DEFAULT_GAS_URL;
     if(!silent){setLoadText("กำลังโหลดรายการไฟล์จัดซื้อจาก Google Drive...");setIsLoading(true);}
-    fetch(gasUrl+"?action=list_purchase_files&_="+Date.now(),{method:'GET',redirect:'follow'}).then(r=>r.json()).then(res=>{
+    fetch(u+"?action=list_purchase_files&folderId="+encodeURIComponent(TARGET_FOLDER_ID)+"&_="+Date.now(),{method:'GET',redirect:'follow'}).then(r=>r.json()).then(res=>{
       if(!silent)setIsLoading(false);
       if(res&&Array.isArray(res.files)){
         setDriveFiles(res.files);
@@ -357,18 +360,20 @@ function App(){
 
   const handleSavePurchaseFileToDrive=()=>{
     if(!planData.length&&!data.length)return alert("⚠️ ยังไม่มีข้อมูลในตารางสำหรับบันทึกเป็นไฟล์");
+    const u=gasUrl||DEFAULT_GAS_URL;
     const actorName=String(saveFileForm.savedBy||'').trim()||(isPass1111?'Admin (pass1111)':('User ('+(passCodeUsed||'Team')+')'));
     const nextTag=computeNextVersionTag(driveFiles,activeBasePrefix,isPass1111,Boolean(loadedFileMeta));
     const targetFullName=`${activeBasePrefix}.${nextTag}`;
     const snapObj={data,planData,settings,filesUploaded,docNo,avgDisc,fiscalYear,execComment};
 
     setLoadText(`กำลังบันทึกไฟล์ ${targetFullName}.json ขึ้น Google Drive...`);setIsLoading(true);
-    fetch(gasUrl,{
+    fetch(u,{
       method:'POST',
       mode:'no-cors',
       headers:{'Content-Type':'text/plain;charset=utf-8'},
       body:JSON.stringify({
         action:"save_purchase_file",
+        folderId:TARGET_FOLDER_ID,
         docNo,
         basePrefix:activeBasePrefix,
         parentFileName:loadedFileMeta?loadedFileMeta.fileName:"",
@@ -388,7 +393,7 @@ function App(){
       setLoadedFileMeta(newMeta);
       setDriveFiles(prev=>{const up=[newMeta].concat(prev);safeStorage.set('p_drive_files',up);return up;});
       setSaveFileForm(Object.assign({},saveFileForm,{note:""}));
-      alert(`✅ บันทึกไฟล์เรียบร้อยแล้ว!\n• ชื่อไฟล์: ${targetFullName}.json\n• ผู้บันทึก: ${actorName}\n• โฟลเดอร์: Google Drive`);
+      alert(`✅ บันทึกไฟล์เรียบร้อยแล้ว!\n• ชื่อไฟล์: ${targetFullName}.json\n• ผู้บันทึก: ${actorName}\n• โฟลเดอร์: Google Drive ปลายทาง`);
       setTimeout(()=>fetchPurchaseFilesList(true),1200);
     }).catch(e=>{
       setIsLoading(false);
@@ -396,49 +401,75 @@ function App(){
     });
   };
 
+  const applyFilePayload=(rawObj,metaInfo,openReportDirect)=>{
+    const snapStr=rawObj&&rawObj.snapshot?rawObj.snapshot:null;
+    let parsed=null;
+    if(typeof snapStr==='string'&&snapStr.trim().startsWith('{'))parsed=JSON.parse(snapStr);
+    else if(snapStr&&typeof snapStr==='object')parsed=snapStr;
+    else parsed={planData:rawObj.planData||[],data:rawObj.data||[],settings:rawObj.settings||settings,docNo:rawObj.docNo||docNo};
+
+    applyParsedData(parsed,metaInfo.fileName,true);
+    setLoadedFileMeta({
+      fileName:metaInfo.fileName,
+      basePrefix:metaInfo.basePrefix||buildBasePrefixFromDoc(parsed.docNo||docNo),
+      versionTag:metaInfo.versionTag||'v1.0',
+      docNo:metaInfo.docNo||parsed.docNo||docNo,
+      savedBy:metaInfo.savedBy||'-',
+      timestamp:metaInfo.timestamp||'',
+      driveUrl:metaInfo.driveUrl||DRIVE_FOLDER_URL,
+      note:metaInfo.note||''
+    });
+    setModals(m=>Object.assign({},m,{saveFiles:false}));
+    if(openReportDirect){
+      setReportScope('all');
+      setPreviewMode('pur');
+      setModals(m=>Object.assign({},m,{preview:true}));
+    }else{
+      alert(`📂 เปิดไฟล์ ${metaInfo.fileName} เรียบร้อยแล้ว\nสร้าง/บันทึกโดย: ${metaInfo.savedBy} (${metaInfo.timestamp})`);
+    }
+  };
+
   const handleOpenPurchaseFile=(fileItem,openReportDirect)=>{
-    const applyFilePayload=rawObj=>{
-      const snapStr=rawObj&&rawObj.snapshot?rawObj.snapshot:null;
-      let parsed=null;
-      if(typeof snapStr==='string'&&snapStr.trim().startsWith('{'))parsed=JSON.parse(snapStr);
-      else if(snapStr&&typeof snapStr==='object')parsed=snapStr;
-      else parsed={planData:rawObj.planData||[],data:rawObj.data||[],settings:rawObj.settings||settings,docNo:rawObj.docNo||docNo};
-
-      applyParsedData(parsed,fileItem.fileName,true);
-      setLoadedFileMeta({
-        fileName:fileItem.fileName,
-        basePrefix:fileItem.basePrefix||buildBasePrefixFromDoc(parsed.docNo||docNo),
-        versionTag:fileItem.versionTag||'v1.0',
-        docNo:fileItem.docNo||parsed.docNo||docNo,
-        savedBy:fileItem.savedBy||'-',
-        timestamp:fileItem.timestamp||'',
-        driveUrl:fileItem.driveUrl||DRIVE_FOLDER_URL,
-        note:fileItem.note||''
-      });
-      setModals(m=>Object.assign({},m,{saveFiles:false}));
-      if(openReportDirect){
-        setReportScope('all');
-        setPreviewMode('pur');
-        setModals(m=>Object.assign({},m,{preview:true}));
-      }else{
-        alert(`📂 เปิดไฟล์ ${fileItem.fileName} เรียบร้อยแล้ว\nสร้าง/บันทึกโดย: ${fileItem.savedBy} (${fileItem.timestamp})`);
-      }
-    };
-
+    const u=gasUrl||DEFAULT_GAS_URL;
     setLoadText(`กำลังเปิดไฟล์ ${fileItem.fileName}...`);setIsLoading(true);
-    fetch(gasUrl+"?action=get_purchase_file&fileName="+encodeURIComponent(fileItem.fileName)+"&_="+Date.now(),{method:'GET',redirect:'follow'})
+    fetch(u+"?action=get_purchase_file&fileName="+encodeURIComponent(fileItem.fileName)+"&folderId="+encodeURIComponent(TARGET_FOLDER_ID)+"&_="+Date.now(),{method:'GET',redirect:'follow'})
       .then(r=>r.json())
       .then(res=>{
         setIsLoading(false);
-        if(res&&res.status==='ok'&&res.fileData)applyFilePayload(res.fileData);
+        if(res&&res.status==='ok'&&res.fileData)applyFilePayload(res.fileData,fileItem,openReportDirect);
         else alert("⚠️ ไม่พบเนื้อหาไฟล์บน Google Drive (ตรวจสอบว่าได้ Deploy รหัส.gs รุ่นล่าสุดแล้ว)");
       })
       .catch(e=>{setIsLoading(false);alert("⚠️ เปิดไฟล์ไม่สำเร็จ: "+e.message);});
   };
 
+  const handleImportLocalJsonFile=e=>{
+    const f=e.target.files[0];if(!f)return;
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      try{
+        const rawObj=JSON.parse(ev.target.result);
+        const cleanBase=f.name.replace(/\.json$/i,'');
+        const parts=cleanBase.match(/^(purchase\.\d{2}-\d{2}-\d{4}-[^.]+)\.(v\d+\.\d+)$/i);
+        applyFilePayload(rawObj,{
+          fileName:rawObj.fileName||cleanBase,
+          basePrefix:parts?parts[1]:(rawObj.basePrefix||buildBasePrefixFromDoc(rawObj.docNo||docNo)),
+          versionTag:parts?parts[2]:(rawObj.versionTag||'v1.0'),
+          docNo:rawObj.docNo||docNo,
+          savedBy:rawObj.savedBy||'ไฟล์จากเครื่อง',
+          timestamp:rawObj.savedAt||new Date().toLocaleString('th-TH'),
+          driveUrl:DRIVE_FOLDER_URL,
+          note:rawObj.note||''
+        },false);
+      }catch(err){alert("⚠️ ไฟล์ .json ไม่ถูกต้อง");}
+    };
+    reader.readAsText(f,'UTF-8');
+    e.target.value=null;
+  };
+
   const pullFromGoogleSheets=(pullMode='smart',silent=false)=>{
+    const u=gasUrl||DEFAULT_GAS_URL;
     setLoadText("กำลังดึงข้อมูลที่มีรายการจริงล่าสุดจาก Google Sheets...");setIsLoading(true);
-    const tryGasSnapshot=()=>fetch(gasUrl+"?action=get_latest_backup&_="+Date.now(),{method:'GET',redirect:'follow'}).then(r=>r.json()).then(res=>{
+    const tryGasSnapshot=()=>fetch(u+"?action=get_latest_backup&_="+Date.now(),{method:'GET',redirect:'follow'}).then(r=>r.json()).then(res=>{
       if(res&&res.snapshot&&String(res.snapshot).trim().startsWith('{')){
         const o=JSON.parse(res.snapshot);
         if(hasAnyItems(o)){
@@ -449,7 +480,7 @@ function App(){
       return null;
     }).catch(()=>null);
 
-    const tryGasAllSheets=()=>fetch(gasUrl+"?action=get_all_sheets&_="+Date.now(),{method:'GET',redirect:'follow'}).then(r=>r.json()).then(res=>{
+    const tryGasAllSheets=()=>fetch(u+"?action=get_all_sheets&_="+Date.now(),{method:'GET',redirect:'follow'}).then(r=>r.json()).then(res=>{
       if(res&&res.status==="ok"){
         const parsed=parseRawRowsToState(res.tab1,res.tab2,res.masterProducts,res.suppliers||res.supplierPrices,avgDisc);
         if(parsed.lp.length||parsed.ld.length||parsed.lm.length){
@@ -497,9 +528,10 @@ function App(){
   const pushBackupToCloud=(isLogout,cb)=>{
     if(simMode.active){alert("🧪 คุณกำลังอยู่ใน 'โหมดจำลองการคิด' ระบบบล็อกการบันทึกทับงานหลักของทีม กรุณาบันทึกแยกเป็น Version แทน");if(cb)cb();return;}
     if(!planData.length&&!data.length&&!(settings.products&&settings.products.length)){if(!isLogout)alert("⚠️ ตารางว่างเปล่า ระบบไม่อนุญาตให้บันทึกทับข้อมูลเดิม");if(cb)cb();return;}
+    const u=gasUrl||DEFAULT_GAS_URL;
     setLoadText("กำลังบันทึกข้อมูลขึ้น Google Sheets...");setIsLoading(true);
     const actor=isPass1111?'Admin (pass1111)':('User ('+(passCodeUsed||'Team')+')'),nowStr=new Date().toLocaleString('th-TH');
-    fetch(gasUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:"backup",timestamp:nowStr,version:VERSION,savedBy:actor,docNo,planData,data,settings,filesUploaded,snapshot:JSON.stringify({data,planData,settings,filesUploaded,docNo,avgDisc,fiscalYear,execComment})})}).then(()=>{
+    fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:"backup",folderId:TARGET_FOLDER_ID,timestamp:nowStr,version:VERSION,savedBy:actor,docNo,planData,data,settings,filesUploaded,snapshot:JSON.stringify({data,planData,settings,filesUploaded,docNo,avgDisc,fiscalYear,execComment})})}).then(()=>{
       setIsLoading(false);
       setCloudPing(p=>Object.assign({},p,{latestBy:actor,latestTime:nowStr}));
       sendAuditLog(isLogout?"ออกจากระบบ (พร้อมบันทึก Cloud)":"บันทึกอัปเดตงานหลักขึ้น Cloud","SUCCESS","By "+actor);
@@ -508,8 +540,9 @@ function App(){
   };
 
   const fetchCloudVersions=()=>{
+    const u=gasUrl||DEFAULT_GAS_URL;
     setLoadText("กำลังโหลดรายการ Version การวิเคราะห์...");setIsLoading(true);
-    fetch(gasUrl+"?action=list_versions&_="+Date.now(),{method:'GET',redirect:'follow'}).then(r=>r.json()).then(j=>{setIsLoading(false);setCloudVersions(Array.isArray(j.versions)?j.versions:[]);}).catch(()=>{
+    fetch(u+"?action=list_versions&_="+Date.now(),{method:'GET',redirect:'follow'}).then(r=>r.json()).then(j=>{setIsLoading(false);setCloudVersions(Array.isArray(j.versions)?j.versions:[]);}).catch(()=>{
       fetchSheetViaGviz(sheetUrl,"Analysis_Versions").then(res=>{
         setCloudVersions((res.rows||[]).map(r=>{const c=r._rawCells||[];return(!c[0]||c[0]==="Version_ID")?null:{versionId:String(c[0]),timestamp:String(c[1]||""),fiscalYear:String(c[2]||"2569"),versionName:String(c[3]||""),lockType:String(c[4]||"DRAFT"),docNo:String(c[5]||""),savedBy:String(c[6]||"User"),avgDisc:parseNum(c[7])||30,planCount:parseNum(c[8]),purCount:parseNum(c[9]),totalCost:parseNum(c[10]),userComment:String(c[11]||""),rawSnapshot:String(c[12]||"")};}).filter(Boolean).reverse());
         setIsLoading(false);
@@ -520,14 +553,16 @@ function App(){
   const saveAnalysisVersionToCloud=()=>{
     if(!newVerForm.name.trim())return alert("กรุณาตั้งชื่อ Version การวิเคราะห์");
     if(!planData.length&&!data.length)return alert("ไม่มีข้อมูลตารางสำหรับบันทึกเป็น Version");
+    const u=gasUrl||DEFAULT_GAS_URL;
     setLoadText("กำลังบันทึก Version การวิเคราะห์ขึ้น Google Sheets...");setIsLoading(true);
     const actor=isPass1111?'Admin (pass1111)':('User ('+(passCodeUsed||'Team')+')'),lt=simMode.active?"SIMULATION":newVerForm.lockType;
-    fetch(gasUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:"save_version",versionId:"VER-"+Date.now(),timestamp:new Date().toLocaleString('th-TH'),fiscalYear:newVerForm.year||fiscalYear,versionName:newVerForm.name.trim(),lockType:lt,docNo,savedBy:actor,avgDisc,planCount:planData.length,purCount:data.length,totalCost:dTots.c,userComment:execComment,snapshot:JSON.stringify({data,planData,settings,filesUploaded,docNo,avgDisc,fiscalYear:newVerForm.year||fiscalYear,execComment})})}).then(()=>{
+    fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:"save_version",versionId:"VER-"+Date.now(),timestamp:new Date().toLocaleString('th-TH'),fiscalYear:newVerForm.year||fiscalYear,versionName:newVerForm.name.trim(),lockType:lt,docNo,savedBy:actor,avgDisc,planCount:planData.length,purCount:data.length,totalCost:dTots.c,userComment:execComment,snapshot:JSON.stringify({data,planData,settings,filesUploaded,docNo,avgDisc,fiscalYear:newVerForm.year||fiscalYear,execComment})})}).then(()=>{
       setIsLoading(false);setNewVerForm(Object.assign({},newVerForm,{name:""}));alert("✅ บันทึก Version เรียบร้อยแล้ว!");setTimeout(fetchCloudVersions,800);
     }).catch(e=>{setIsLoading(false);alert("⚠️ บันทึกไม่สำเร็จ: "+e.message);});
   };
 
   const loadVersionFromCloud=(v,act)=>{
+    const u=gasUrl||DEFAULT_GAS_URL;
     const applyV=snapStr=>{
       const parsed=JSON.parse(snapStr);
       if(act==='next_year_baseline'){
@@ -548,10 +583,12 @@ function App(){
     };
     if(v.rawSnapshot&&v.rawSnapshot.startsWith('{'))return applyV(v.rawSnapshot);
     setLoadText("กำลังโหลดข้อมูล Version...");setIsLoading(true);
-    fetch(gasUrl+"?action=get_version&id="+encodeURIComponent(v.versionId)+"&_="+Date.now(),{method:'GET',redirect:'follow'}).then(r=>r.json()).then(res=>{setIsLoading(false);if(res&&res.snapshot)applyV(res.snapshot);else alert("⚠️ ไม่พบข้อมูล Version นี้");}).catch(e=>{setIsLoading(false);alert("⚠️ โหลดไม่สำเร็จ: "+e.message);});
+    fetch(u+"?action=get_version&id="+encodeURIComponent(v.versionId)+"&_="+Date.now(),{method:'GET',redirect:'follow'}).then(r=>r.json()).then(res=>{setIsLoading(false);if(res&&res.snapshot)applyV(res.snapshot);else alert("⚠️ ไม่พบข้อมูล Version นี้");}).catch(e=>{setIsLoading(false);alert("⚠️ โหลดไม่สำเร็จ: "+e.message);});
   };
 
   useEffect(()=>{
+    safeStorage.remove('p_gas_url');
+    setGasUrl(DEFAULT_GAS_URL);
     let hd=false;const sp=safeStorage.get('p_plan'),sd=safeStorage.get('p_data'),ss=safeStorage.get('p_sets'),sf=safeStorage.get('p_files'),sh=safeStorage.get('p_hist'),sr=safeStorage.get('p_ref'),sSeq=safeStorage.get('p_doc_seq'),sDoc=safeStorage.get('p_doc_no'),sDisc=safeStorage.get('p_avg_disc'),sDf=safeStorage.get('p_drive_files');
     const cDisc=sDisc!==null&&sDisc!==undefined?(Number(sDisc)||30):30;
     if(Array.isArray(sp)&&sp.length){setPlanData(sp.filter(Boolean));hd=true;}
@@ -566,8 +603,8 @@ function App(){
 
   useEffect(()=>{
     if(simMode.active)return;
-    safeStorage.set('p_plan',planData);safeStorage.set('p_data',data);safeStorage.set('p_sets',settings);safeStorage.set('p_files',filesUploaded);safeStorage.set('p_hist',historyList);safeStorage.set('p_ref',aiRef);safeStorage.set('p_doc_seq',docSeq);safeStorage.set('p_doc_no',docNo);safeStorage.set('p_avg_disc',avgDisc);safeStorage.set('p_gas_url',gasUrl);safeStorage.set('p_sheet_url',sheetUrl);
-  },[planData,data,settings,filesUploaded,historyList,aiRef,docSeq,docNo,avgDisc,gasUrl,sheetUrl,simMode.active]);
+    safeStorage.set('p_plan',planData);safeStorage.set('p_data',data);safeStorage.set('p_sets',settings);safeStorage.set('p_files',filesUploaded);safeStorage.set('p_hist',historyList);safeStorage.set('p_ref',aiRef);safeStorage.set('p_doc_seq',docSeq);safeStorage.set('p_doc_no',docNo);safeStorage.set('p_avg_disc',avgDisc);safeStorage.set('p_sheet_url',sheetUrl);
+  },[planData,data,settings,filesUploaded,historyList,aiRef,docSeq,docNo,avgDisc,sheetUrl,simMode.active]);
 
   const activeFilterSummary=useMemo(()=>{
     const parts=[];
@@ -801,10 +838,10 @@ function App(){
 
   return(
     <div className={"main-container "+(isMax?"maximized":"")}>
-      {loadedFileMeta&&(<div className="bg-gradient-to-r from-sky-800 to-blue-900 text-white px-4 py-1.5 rounded-lg mb-1.5 flex justify-between items-center text-xs shrink-0 shadow"><div className="flex items-center gap-2 flex-wrap"><span className="bg-emerald-400 text-slate-900 font-black px-2 py-0.5 rounded text-[11px]">📁 ไฟล์ที่เปิดอยู่</span><span><b>{loadedFileMeta.fileName}</b> (สร้าง/บันทึกโดย: {loadedFileMeta.savedBy} | {loadedFileMeta.timestamp})</span>{!isPass1111&&<span className="bg-amber-300 text-slate-900 px-2 py-0.5 rounded font-bold text-[11px]">🛡️ แก้ไขแล้วกด Save File จะรันรุ่นถัดไปอัตโนมัติ (ไม่ทับไฟล์เดิม)</span>}</div><div className="flex gap-2"><button onClick={()=>{fetchPurchaseFilesList(true);setModals(m=>Object.assign({},m,{saveFiles:true}));}} className="bg-emerald-500 text-white font-bold px-2.5 py-0.5 rounded">💾 Save File / เปลี่ยนรุ่น</button><button onClick={()=>setLoadedFileMeta(null)} className="bg-white/20 text-white font-bold px-2.5 py-0.5 rounded">เริ่มไฟล์ใหม่</button></div></div>)}
+      {loadedFileMeta&&(<div className="bg-gradient-to-r from-sky-800 to-blue-900 text-white px-4 py-1.5 rounded-lg mb-1.5 flex justify-between items-center text-xs shrink-0 shadow"><div className="flex items-center gap-2 flex-wrap"><span className="bg-emerald-400 text-slate-900 font-black px-2 py-0.5 rounded text-[11px]">📁 ไฟล์ที่เปิดอยู่</span><span><b>{loadedFileMeta.fileName}</b> (สร้าง/บันทึกโดย: {loadedFileMeta.savedBy} | {loadedFileMeta.timestamp})</span>{!isPass1111&&<span className="bg-amber-300 text-slate-900 px-2 py-0.5 rounded font-bold text-[11px]">🛡️ แก้ไขแล้วกด Save File จะรันรุ่นถัดไปอัตโนมัติ (ไม่ทับไฟล์เดิม)</span>}</div><div className="flex gap-2"><button onClick={()=>{fetchPurchaseFilesList(true);setModals(m=>Object.assign({},m,{saveFiles:true}));}} className="bg-emerald-500 text-white font-bold px-2.5 py-0.5 rounded">💾 Save File / เปิดไฟล์</button><button onClick={()=>setLoadedFileMeta(null)} className="bg-white/20 text-white font-bold px-2 py-0.5 rounded">เริ่มไฟล์ใหม่</button></div></div>)}
       {simMode.active&&(<div className="bg-gradient-to-r from-purple-700 to-indigo-700 text-white px-4 py-1.5 rounded-lg mb-1.5 flex justify-between items-center text-xs shrink-0 shadow"><div className="flex items-center gap-2"><span className="bg-amber-400 text-slate-900 font-black px-2 py-0.5 rounded text-[11px]">🧪 SIMULATION MODE</span><span>กำลังจำลองการคิดจาก: <b>{simMode.sourceName}</b> (ล็อกการบันทึกทับงานหลัก)</span></div><div className="flex gap-2"><button onClick={()=>{setModals(m=>Object.assign({},m,{versions:true}));fetchCloudVersions();}} className="bg-white text-purple-900 font-bold px-2.5 py-0.5 rounded">📌 บันทึกเป็น Version จำลอง</button><button onClick={()=>pullFromGoogleSheets('smart',true)} className="bg-red-500 text-white font-bold px-2.5 py-0.5 rounded">✖ ออกจากโหมดจำลอง</button></div></div>)}
       {(!isMax&&showHead)&&(<div className="flex flex-wrap justify-between items-center mb-2 bg-white px-4 py-2 rounded-xl shadow-sm border shrink-0 gap-2">
-        <div className="flex items-center gap-3"><img src={DEFAULT_LOGO_DATA_URI} className="app-logo border-r pr-3"/><div><div className="flex items-center gap-2"><h2 className="text-base m-0 text-[#002060] font-bold">Purchase Planning & BEP</h2><span className="bg-violet-100 text-violet-900 border border-violet-300 text-[10px] px-2 py-0.5 rounded font-black">{VERSION_SHORT}</span><span className={"text-[10px] px-2 py-0.5 rounded font-black "+(isPass1111?"bg-amber-100 text-amber-900":"bg-sky-100 text-sky-900")}>{isPass1111?"👑 ADMIN (pass1111)":"👤 TEAM ("+passCodeUsed+")"}</span></div><div className="flex items-center gap-2 mt-0.5 flex-wrap"><span className="text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded font-bold border">📄 {docNo} (ปีฐาน {fiscalYear})</span><button onClick={()=>{const n=docSeq+1;setDocSeq(n);setDocNo(generateDocNo(n));setLoadedFileMeta(null);}} className="text-[10px] bg-slate-100 px-2 py-0.5 rounded font-bold border">+ ออกเลขใหม่</button><button onClick={()=>testCloudPing(false)} className="text-[10px] bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded font-bold border">{cloudPing.status==='online'?'🟢 Ping: '+cloudPing.latency+'ms':'☁️ ทดสอบ Ping'}</button><button onClick={()=>{setHealthReport({status:'OK',checks:[{name:"Multi-User Server & Drive",detail:cloudPing.msg+" | เชื่อมต่อโฟลเดอร์ Google Drive พร้อมใช้งาน",ok:true},{name:"ข้อมูลปัจจุบัน",detail:"แผนผลิต "+planData.length+" | จัดซื้อ "+data.length+" | Supplier "+(settings.suppliers?settings.suppliers.length:0)+" รายการ",ok:true},{name:"ไฟล์จัดซื้อบน Drive",detail:"พบไฟล์จัดซื้อทั้งหมด "+driveFiles.length+" รุ่น (รองรับการรัน .v1.x อัตโนมัติ)",ok:true}]});setModals(m=>Object.assign({},m,{health:true}));}} className="text-[10px] bg-teal-50 text-teal-800 px-2 py-0.5 rounded font-bold border border-teal-300">🛡️ ตรวจระบบ</button></div></div></div>
+        <div className="flex items-center gap-3"><img src={DEFAULT_LOGO_DATA_URI} className="app-logo border-r pr-3"/><div><div className="flex items-center gap-2"><h2 className="text-base m-0 text-[#002060] font-bold">Purchase Planning & BEP</h2><span className="bg-violet-100 text-violet-900 border border-violet-300 text-[10px] px-2 py-0.5 rounded font-black">{VERSION_SHORT}</span><span className={"text-[10px] px-2 py-0.5 rounded font-black "+(isPass1111?"bg-amber-100 text-amber-900":"bg-sky-100 text-sky-900")}>{isPass1111?"👑 ADMIN (pass1111)":"👤 TEAM ("+passCodeUsed+")"}</span></div><div className="flex items-center gap-2 mt-0.5 flex-wrap"><span className="text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded font-bold border">📄 {docNo} (ปีฐาน {fiscalYear})</span><button onClick={()=>{const n=docSeq+1;setDocSeq(n);setDocNo(generateDocNo(n));setLoadedFileMeta(null);}} className="text-[10px] bg-slate-100 px-2 py-0.5 rounded font-bold border">+ ออกเลขใหม่</button><button onClick={()=>testCloudPing(false)} className="text-[10px] bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded font-bold border">{cloudPing.status==='online'?'🟢 Ping: '+cloudPing.latency+'ms':'☁️ ทดสอบ Ping'}</button><button onClick={()=>{setHealthReport({status:'OK',checks:[{name:"Multi-User Server & Drive",detail:cloudPing.msg+" | เชื่อมต่อโฟลเดอร์ Google Drive ปลายทางพร้อมใช้งาน",ok:true},{name:"ข้อมูลปัจจุบัน",detail:"แผนผลิต "+planData.length+" | จัดซื้อ "+data.length+" | Supplier "+(settings.suppliers?settings.suppliers.length:0)+" รายการ",ok:true},{name:"ไฟล์จัดซื้อบน Drive",detail:"พบไฟล์จัดซื้อทั้งหมด "+driveFiles.length+" รุ่น (รองรับการรัน .v1.x อัตโนมัติ)",ok:true}]});setModals(m=>Object.assign({},m,{health:true}));}} className="text-[10px] bg-teal-50 text-teal-800 px-2 py-0.5 rounded font-bold border border-teal-300">🛡️ ตรวจระบบ</button></div></div></div>
         <div className="flex flex-wrap gap-1.5">
           <button onClick={()=>{fetchPurchaseFilesList(true);setModals(m=>Object.assign({},m,{saveFiles:true}));}} className="btn bg-sky-700 text-white shadow-sm">💾 Save File / เปิดไฟล์ ({driveFiles.length})</button>
           <button onClick={()=>{setModals(m=>Object.assign({},m,{versions:true}));fetchCloudVersions();}} className="btn bg-purple-700 text-white">📌 Version จำลอง</button>
@@ -835,6 +872,7 @@ function App(){
             <label className="btn border-2 border-orange-500 text-orange-600 bg-white py-1 cursor-pointer">📦 อัปโหลดสต๊อก<input type="file" className="hidden" onChange={e=>handleUploadPlan(e,'stock')}/></label>
             {filesUploaded.stock&&<span className="bg-orange-100 text-orange-800 px-2 py-0.5 rounded font-bold text-[11px]">{filesUploaded.stock} <button onClick={()=>setFilesUploaded(p=>Object.assign({},p,{stock:""}))} className="text-red-500 font-bold">✖</button></span>}
             <button onClick={()=>pullFromGoogleSheets('smart')} className="btn bg-emerald-600 text-white py-1">☁️ ดึงข้อมูลล่าสุดจาก Cloud</button>
+            <button onClick={()=>{fetchPurchaseFilesList(true);setModals(m=>Object.assign({},m,{saveFiles:true}));}} className="btn bg-sky-700 text-white py-1">📂 เปิดไฟล์จัดซื้อ ({driveFiles.length})</button>
             <div className="flex-1"></div>
             <span className="font-bold text-slate-700">เผื่อสต๊อก (%):</span><input type="number" value={safePct} onChange={e=>setSafePct(parseNum(e.target.value))} className="w-14 border p-1 rounded text-center font-bold input-no-spinner"/>
             <button onClick={()=>{setAiRef("AI-REF-"+Date.now().toString().slice(-6));setAiData({targets:planData.slice().sort((a,b)=>parseNum(b.target)-parseNum(a.target)).slice(0,10),shorts:planData.slice().map(p=>Object.assign({},p,{sf:Math.max(0,parseNum(p.target)-parseNum(p.stock))})).filter(p=>p.sf>0).sort((a,b)=>b.sf-a.sf).slice(0,10)});setModals(m=>Object.assign({},m,{ai:true}));}} className="btn btn-ai py-1">🤖 AI สรุป</button>
@@ -846,12 +884,12 @@ function App(){
           {dashExp&&(<div className="grid grid-cols-4 gap-2 mb-2 shrink-0"><div className="bg-blue-50 p-1.5 rounded border text-center"><div className="text-[11px] text-gray-500 font-bold">มูลค่าราคาปกรวม</div><div className="text-base font-black text-[#002060]">{formatNum(dTots.tc,0)} ฿</div></div><div className="bg-emerald-50 p-1.5 rounded border text-center"><div className="text-[11px] text-emerald-800 font-bold">รวมจำนวนสั่งผลิต</div><div className="text-base font-black text-emerald-700">{formatNum(dTots.q,0)} เล่ม</div></div><div className="bg-amber-50 p-1.5 rounded border-2 border-amber-400 text-center"><div className="text-[11px] text-amber-900 font-bold">รวมเงินลงทุนผลิต (ต้นทุน)</div><div className="text-base font-black text-red-600">{formatNum(dTots.c,0)} ฿</div></div><div className="bg-indigo-50 p-1.5 rounded border text-center"><div className="text-[11px] text-indigo-800 font-bold">จุดคุ้มทุนรวม (ส่วนลด {avgDisc}%)</div><div className="text-base font-black text-indigo-700">{formatNum(dTots.bepSum,0)} เล่ม</div></div></div>)}
           {showTools&&(<div className="flex flex-wrap justify-between items-center bg-slate-50 p-2 rounded-lg border mb-2 shrink-0 gap-2 text-xs">
             <div className="flex items-center gap-2 flex-wrap"><span className="font-bold text-[#002060]">เลขเอกสาร:</span><input value={docNo} onChange={e=>setDocNo(e.target.value)} className="border rounded px-2 py-1 font-bold w-28"/><span className="font-bold text-slate-600">ปีฐาน:</span><input value={fiscalYear} onChange={e=>setFiscalYear(e.target.value)} className="border rounded px-2 py-1 font-bold w-16 text-center"/><span className="font-bold text-emerald-800">% ส่วนลดการค้า:</span><input type="number" value={avgDisc} onChange={e=>{const d=parseNum(e.target.value);setAvgDisc(d);setData(prev=>prev.map(r=>calculateValues(Object.assign({},r,{discount:d}),d)));}} className="w-16 border border-emerald-400 p-1 rounded text-center font-bold text-emerald-700 input-no-spinner"/></div>
-            <div className="flex gap-1.5 flex-wrap"><button onClick={()=>{fetchPurchaseFilesList(true);setModals(m=>Object.assign({},m,{saveFiles:true}));}} className="btn bg-sky-700 text-white py-1">💾 Save File ({previewNextSaveFileName})</button><button onClick={autoAssignBestSupplier} className="btn bg-amber-600 text-white py-1">🏭 เลือก Supplier ต่ำสุดอัตโนมัติ</button><button onClick={()=>setData(data.concat([calculateValues({id:Date.now(),group:"ทั่วไป",productCode:"",name:"",price:0,produceQty:1000,cost:0,printer:"",suppRef:"",creditTerm:"",remark:"",discount:avgDisc},avgDisc)]))} className="btn btn-outline py-1">+ เพิ่มรายการ</button><button onClick={()=>setTab('bep')} className="btn bg-emerald-600 text-white py-1">📊 วิเคราะห์ BEP ➔</button><button onClick={()=>handleExportExcel('pur')} className="btn btn-blue py-1">📥 Excel</button><button onClick={()=>openReportPreview('pur')} className="btn btn-green py-1">📄 พรีวิวรายงานผู้บริหาร (15 ช่อง)</button></div>
+            <div className="flex gap-1.5 flex-wrap"><button onClick={()=>{fetchPurchaseFilesList(true);setModals(m=>Object.assign({},m,{saveFiles:true}));}} className="btn bg-sky-700 text-white py-1">💾 Save File / เปิดไฟล์ ({previewNextSaveFileName})</button><button onClick={autoAssignBestSupplier} className="btn bg-amber-600 text-white py-1">🏭 เลือก Supplier ต่ำสุดอัตโนมัติ</button><button onClick={()=>setData(data.concat([calculateValues({id:Date.now(),group:"ทั่วไป",productCode:"",name:"",price:0,produceQty:1000,cost:0,printer:"",suppRef:"",creditTerm:"",remark:"",discount:avgDisc},avgDisc)]))} className="btn btn-outline py-1">+ เพิ่มรายการ</button><button onClick={()=>setTab('bep')} className="btn bg-emerald-600 text-white py-1">📊 วิเคราะห์ BEP ➔</button><button onClick={()=>handleExportExcel('pur')} className="btn btn-blue py-1">📥 Excel</button><button onClick={()=>openReportPreview('pur')} className="btn btn-green py-1">📄 พรีวิวรายงานผู้บริหาร (15 ช่อง)</button></div>
           </div>)}
         </React.Fragment>)}
         {tab==='bep'&&!isMax&&(<React.Fragment>
           {bepDashExp&&(<div className="grid grid-cols-5 gap-2 mb-2 shrink-0"><div className="bg-amber-50 p-1.5 rounded border text-center"><div className="text-[11px] font-bold">ต้นทุนการผลิตรวม</div><div className="text-base font-black text-red-600">{formatNum(dTots.c,0)} ฿</div></div><div className="bg-blue-50 p-1.5 rounded border text-center"><div className="text-[11px] font-bold">รายรับสุทธิคาดการณ์</div><div className="text-base font-black text-[#002060]">{formatNum(dTots.netRevSum,0)} ฿</div></div><div className="bg-emerald-50 p-1.5 rounded border-2 border-emerald-500 text-center"><div className="text-[11px] font-bold">จุดคุ้มทุนรวม (BEP)</div><div className="text-base font-black text-emerald-700">{formatNum(dTots.bepSum,0)} เล่ม</div></div><div className="bg-purple-50 p-1.5 rounded border text-center"><div className="text-[11px] font-bold">สัดส่วน BEP ต่อยอดผลิต</div><div className="text-base font-black text-purple-700">{dTots.q>0?((dTots.bepSum/dTots.q)*100).toFixed(1):"0.0"}%</div></div><div className="bg-teal-50 p-1.5 rounded border text-center"><div className="text-[11px] font-bold">กำไรสุทธิจริง (เมื่อขายหมด)</div><div className="text-base font-black text-teal-700">{formatNum(dTots.profitSum,0)} ฿</div></div></div>)}
-          {showTools&&(<div className="flex justify-between items-center bg-emerald-50 p-2 rounded-lg border border-emerald-200 mb-2 shrink-0 text-xs"><div className="flex items-center gap-2"><span className="font-bold text-emerald-900">🎯 % ส่วนลดการค้าเฉลี่ย:</span><input type="number" value={avgDisc} onChange={e=>{const d=parseNum(e.target.value);setAvgDisc(d);setData(prev=>prev.map(r=>calculateValues(Object.assign({},r,{discount:d}),d)));}} className="w-20 border-2 border-emerald-500 p-1 rounded text-center font-black text-emerald-700 input-no-spinner"/></div><div className="flex gap-2"><button onClick={()=>{fetchPurchaseFilesList(true);setModals(m=>Object.assign({},m,{saveFiles:true}));}} className="btn bg-sky-700 text-white py-1">💾 Save File</button><button onClick={()=>handleExportExcel('bep')} className="btn btn-blue py-1">📥 ส่งออก Excel</button><button onClick={()=>openReportPreview('bep')} className="btn btn-green py-1">📄 พรีวิวรายงานผู้บริหาร (15 ช่อง)</button></div></div>)}
+          {showTools&&(<div className="flex justify-between items-center bg-emerald-50 p-2 rounded-lg border border-emerald-200 mb-2 shrink-0 text-xs"><div className="flex items-center gap-2"><span className="font-bold text-emerald-900">🎯 % ส่วนลดการค้าเฉลี่ย:</span><input type="number" value={avgDisc} onChange={e=>{const d=parseNum(e.target.value);setAvgDisc(d);setData(prev=>prev.map(r=>calculateValues(Object.assign({},r,{discount:d}),d)));}} className="w-20 border-2 border-emerald-500 p-1 rounded text-center font-black text-emerald-700 input-no-spinner"/></div><div className="flex gap-2"><button onClick={()=>{fetchPurchaseFilesList(true);setModals(m=>Object.assign({},m,{saveFiles:true}));}} className="btn bg-sky-700 text-white py-1">💾 Save File / เปิดไฟล์</button><button onClick={()=>handleExportExcel('bep')} className="btn btn-blue py-1">📥 ส่งออก Excel</button><button onClick={()=>openReportPreview('bep')} className="btn btn-green py-1">📄 พรีวิวรายงานผู้บริหาร (15 ช่อง)</button></div></div>)}
         </React.Fragment>)}
 
         <div className="flex gap-2 items-center bg-slate-100 p-1.5 mb-2 rounded-lg border shrink-0 flex-wrap text-xs">
@@ -868,7 +906,7 @@ function App(){
         </div>
 
         <div className="table-container">
-          {tab==='plan'&&(<table><thead><tr><Th l="กลุ่มสินค้า" f="group" isP={true} minW="90px" cls="table-th" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="รหัสสินค้า" f="productCode" isP={true} minW="95px" cls="table-th" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="รายการสินค้า" f="name" isP={true} minW="250px" cls="table-th" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="ราคาปก" f="price" isP={true} minW="75px" cls="table-th text-right" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="ขายปีล่าสุด" f="lastYearSales" isP={true} minW="90px" cls="table-th text-right" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="เป้าขาย" f="target" isP={true} minW="90px" cls="table-th text-right text-[#002060]" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="สต๊อก" f="stock" isP={true} minW="90px" cls="table-th text-right text-orange-600" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="ฐานผลิต" f="baseQty" isP={true} minW="85px" cls="table-th text-right text-gray-500" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><th className="table-th text-right text-gray-500 w-24">เผื่อ(+{safePct}%)</th><Th l="ยอดผลิตแนะนำ" f="recQty" isP={true} minW="110px" cls="table-th text-right text-emerald-700" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><th className="table-th text-center w-10">ลบ</th></tr></thead><tbody>{fPlanData.length===0?<tr><td colSpan="11" className="text-center py-12 text-gray-400 font-bold">ยังไม่มีข้อมูลในตารางที่ 1 (กดปุ่ม "☁️ ดึงข้อมูลล่าสุดจาก Cloud" หรืออัปโหลด Excel)</td></tr>:fPlanData.map(p=>{const baseQ=Math.max(0,parseNum(p.target)-parseNum(p.stock)),safeQ=Math.ceil(baseQ*(safePct/100)),rec=baseQ+safeQ;return(<tr key={"pl_"+p.id} className="hover:bg-blue-50/50"><td className="table-td"><input value={p.group||''} onChange={e=>handleCellEdit(p.id,'group',e.target.value,true)} className="td-input text-gray-500"/></td><td className="table-td"><input value={p.productCode||''} onChange={e=>handleCellEdit(p.id,'productCode',e.target.value,true)} className="td-input font-bold text-gray-600"/></td><td className="table-td"><input value={p.name||''} onChange={e=>handleCellEdit(p.id,'name',e.target.value,true)} className="td-input font-bold text-[#002060]"/></td><td className="table-td"><input value={formatInput(p.price)} onChange={e=>handleCellEdit(p.id,'price',e.target.value,true)} className="td-input text-right"/></td><td className="table-td"><input value={formatInput(p.lastYearSales)} onChange={e=>handleCellEdit(p.id,'lastYearSales',e.target.value,true)} className="td-input text-right text-gray-500"/></td><td className="table-td"><input value={formatInput(p.target)} onChange={e=>handleCellEdit(p.id,'target',e.target.value,true)} className="td-input text-right font-bold text-[#002060] bg-blue-50/40"/></td><td className="table-td"><input value={formatInput(p.stock)} onChange={e=>handleCellEdit(p.id,'stock',e.target.value,true)} className="td-input text-right font-bold text-orange-600 bg-orange-50/40"/></td><td className="table-td text-right text-gray-600 font-bold px-2">{formatNum(baseQ,0)}</td><td className="table-td text-right text-gray-400 px-2">+{formatNum(safeQ,0)}</td><td className="table-td text-right font-bold px-2 text-emerald-700">{formatNum(rec,0)}</td><td className="table-td text-center"><button onClick={()=>setPlanData(planData.filter(r=>r.id!==p.id))} className="text-gray-400 hover:text-red-600 font-bold px-2">×</button></td></tr>);})}</tbody><tfoot><tr className="sticky-footer font-bold text-xs"><td colSpan="5" className="text-right text-gray-600 p-2.5">รวมทั้งสิ้น ({fPlanData.length} รายการ):</td><td className="text-right text-[#002060] font-black text-sm p-2.5">{formatNum(pTots.t,0)}</td><td className="text-right text-orange-600 font-black text-sm p-2.5">{formatNum(pTots.s,0)}</td><td colSpan="2"></td><td className="text-right text-emerald-700 font-black text-sm p-2.5">{formatNum(pTots.r,0)}</td><td></td></tr></tfoot></table>)}
+          {tab==='plan'&&(<table><thead><tr><Th l="กลุ่มสินค้า" f="group" isP={true} minW="90px" cls="table-th" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="รหัสสินค้า" f="productCode" isP={true} minW="95px" cls="table-th" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="รายการสินค้า" f="name" isP={true} minW="250px" cls="table-th" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="ราคาปก" f="price" isP={true} minW="75px" cls="table-th text-right" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="ขายปีล่าสุด" f="lastYearSales" isP={true} minW="90px" cls="table-th text-right" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="เป้าขาย" f="target" isP={true} minW="90px" cls="table-th text-right text-[#002060]" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="สต๊อก" f="stock" isP={true} minW="90px" cls="table-th text-right text-orange-600" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="ฐานผลิต" f="baseQty" isP={true} minW="85px" cls="table-th text-right text-gray-500" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><th className="table-th text-right text-gray-500 w-24">เผื่อ(+{safePct}%)</th><Th l="ยอดผลิตแนะนำ" f="recQty" isP={true} minW="110px" cls="table-th text-right text-emerald-700" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><th className="table-th text-center w-10">ลบ</th></tr></thead><tbody>{fPlanData.length===0?<tr><td colSpan="11" className="text-center py-12 text-gray-400 font-bold">ยังไม่มีข้อมูลในตารางที่ 1 (กดปุ่ม "☁️ ดึงข้อมูลล่าสุดจาก Cloud", "📂 เปิดไฟล์จัดซื้อ" หรืออัปโหลด Excel)</td></tr>:fPlanData.map(p=>{const baseQ=Math.max(0,parseNum(p.target)-parseNum(p.stock)),safeQ=Math.ceil(baseQ*(safePct/100)),rec=baseQ+safeQ;return(<tr key={"pl_"+p.id} className="hover:bg-blue-50/50"><td className="table-td"><input value={p.group||''} onChange={e=>handleCellEdit(p.id,'group',e.target.value,true)} className="td-input text-gray-500"/></td><td className="table-td"><input value={p.productCode||''} onChange={e=>handleCellEdit(p.id,'productCode',e.target.value,true)} className="td-input font-bold text-gray-600"/></td><td className="table-td"><input value={p.name||''} onChange={e=>handleCellEdit(p.id,'name',e.target.value,true)} className="td-input font-bold text-[#002060]"/></td><td className="table-td"><input value={formatInput(p.price)} onChange={e=>handleCellEdit(p.id,'price',e.target.value,true)} className="td-input text-right"/></td><td className="table-td"><input value={formatInput(p.lastYearSales)} onChange={e=>handleCellEdit(p.id,'lastYearSales',e.target.value,true)} className="td-input text-right text-gray-500"/></td><td className="table-td"><input value={formatInput(p.target)} onChange={e=>handleCellEdit(p.id,'target',e.target.value,true)} className="td-input text-right font-bold text-[#002060] bg-blue-50/40"/></td><td className="table-td"><input value={formatInput(p.stock)} onChange={e=>handleCellEdit(p.id,'stock',e.target.value,true)} className="td-input text-right font-bold text-orange-600 bg-orange-50/40"/></td><td className="table-td text-right text-gray-600 font-bold px-2">{formatNum(baseQ,0)}</td><td className="table-td text-right text-gray-400 px-2">+{formatNum(safeQ,0)}</td><td className="table-td text-right font-bold px-2 text-emerald-700">{formatNum(rec,0)}</td><td className="table-td text-center"><button onClick={()=>setPlanData(planData.filter(r=>r.id!==p.id))} className="text-gray-400 hover:text-red-600 font-bold px-2">×</button></td></tr>);})}</tbody><tfoot><tr className="sticky-footer font-bold text-xs"><td colSpan="5" className="text-right text-gray-600 p-2.5">รวมทั้งสิ้น ({fPlanData.length} รายการ):</td><td className="text-right text-[#002060] font-black text-sm p-2.5">{formatNum(pTots.t,0)}</td><td className="text-right text-orange-600 font-black text-sm p-2.5">{formatNum(pTots.s,0)}</td><td colSpan="2"></td><td className="text-right text-emerald-700 font-black text-sm p-2.5">{formatNum(pTots.r,0)}</td><td></td></tr></tfoot></table>)}
           {tab==='pur'&&(<table><thead><tr><Th l="รหัสสินค้า" f="productCode" isP={false} minW="85px" cls="table-th" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="รายการสินค้า" f="name" isP={false} minW="210px" cls="table-th" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="ราคาปก" f="price" isP={false} minW="65px" cls="table-th text-right" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="จำนวนผลิต" f="produceQty" isP={false} minW="85px" cls="table-th text-right text-[#002060]" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="ต้นทุน/เล่ม" f="cost" isP={false} minW="75px" cls="table-th text-right text-red-600" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="รวมทุน(บ.)" f="totCost" isP={false} minW="95px" cls="table-th text-right text-[#002060]" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><th className="table-th text-center w-16">%ปก</th><Th l="BEP" f="bepQty" isP={false} minW="80px" cls="table-th text-right text-emerald-700" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="Supplier" f="printer" isP={false} minW="130px" cls="table-th text-center" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="เครดิตชำระเงิน" f="creditTerm" isP={false} minW="100px" cls="table-th text-center text-teal-700" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><th className="table-th text-left bg-amber-50 text-amber-900" style={{minWidth:'200px'}}>หมายเหตุ (แสดงในรายงาน)</th><th className="table-th text-center w-24">เปรียบเทียบ</th><th className="table-th text-center w-10">ลบ</th></tr></thead><tbody>{fData.length===0?<tr><td colSpan="13" className="text-center py-12 text-gray-400 font-bold">ยังไม่มีรายการในหน้าวิเคราะห์จัดซื้อ</td></tr>:fData.map(p=>{const pr=parseNum(p.price),cst=parseNum(p.cost),qty=parseNum(p.produceQty),disc=(p.discount!==undefined&&p.discount!=="")?parseNum(p.discount):parseNum(avgDisc),net=pr*(1-(disc/100)),tc=qty*cst,cPct=pr>0?((cst/pr)*100).toFixed(2):"0.00",bep=(net>0&&tc>0)?Math.ceil(tc/net):0;return(<tr key={"pr_"+p.id} className="hover:bg-blue-50/40"><td className="table-td"><input value={p.productCode||''} onChange={e=>handleCellEdit(p.id,'productCode',e.target.value,false)} className="td-input font-bold text-gray-600"/></td><td className="table-td"><input value={p.name||''} onChange={e=>handleCellEdit(p.id,'name',e.target.value,false)} className="td-input font-bold text-[#002060]"/></td><td className="table-td"><input value={formatInput(p.price)} onChange={e=>handleCellEdit(p.id,'price',e.target.value,false)} className="td-input text-right"/></td><td className="table-td"><input value={formatInput(p.produceQty)} onChange={e=>handleCellEdit(p.id,'produceQty',e.target.value,false)} className="td-input text-right font-bold text-[#002060] bg-blue-50/40"/></td><td className="table-td"><input value={formatInput(p.cost)} onChange={e=>handleCellEdit(p.id,'cost',e.target.value,false)} className="td-input text-right font-bold text-red-600 bg-amber-50/40"/></td><td className="table-td text-right font-bold text-[#002060] px-2 bg-slate-50">{formatNum(tc,0)}</td><td className="table-td text-center font-bold px-2 text-xs">{cPct}%</td><td className="table-td text-right font-bold text-emerald-700 px-2 bg-emerald-50/30">{bep>0?formatNum(bep,0):'-'}</td><td className="table-td"><input value={p.printer||''} onChange={e=>handleCellEdit(p.id,'printer',e.target.value,false)} list="supp-list" placeholder="เลือก/พิมพ์ Supplier" className="td-input text-center font-bold text-[#002060] border border-slate-200 bg-white"/></td><td className="table-td"><input value={p.creditTerm||''} onChange={e=>handleCellEdit(p.id,'creditTerm',e.target.value,false)} list="credit-list" className="td-input text-xs text-center font-bold text-teal-800 bg-teal-50/30"/></td><td className="table-td"><input value={p.remark!==undefined?p.remark:(p.suppRef||'')} onChange={e=>handleCellEdit(p.id,'remark',e.target.value,false)} className="td-input text-xs text-slate-800 bg-amber-50/40 font-medium" placeholder="พิมพ์หมายเหตุ..."/></td><td className="table-td text-center p-1"><button onClick={()=>openBidding(p)} className="btn btn-outline py-1 px-2 text-[11px] w-full">⚖️ เทียบราคา</button></td><td className="table-td text-center"><button onClick={()=>setData(data.filter(r=>r.id!==p.id))} className="text-gray-400 hover:text-red-600 font-bold px-2">×</button></td></tr>);})}</tbody><tfoot><tr className="sticky-footer font-bold text-xs"><td colSpan="3" className="text-right text-gray-600 p-2.5">รวมทั้งสิ้น ({fData.length} รายการ):</td><td className="text-right text-[#002060] font-black text-sm p-2.5">{formatNum(dTots.q,0)} เล่ม</td><td></td><td className="text-right text-red-600 font-black text-sm p-2.5">{formatNum(dTots.c,0)} ฿</td><td></td><td className="text-right text-emerald-700 font-black text-sm p-2.5">{formatNum(dTots.bepSum,0)} เล่ม</td><td colSpan="5"></td></tr></tfoot></table>)}
           {tab==='bep'&&(<table><thead><tr><Th l="รหัสสินค้า" f="productCode" isP={false} minW="90px" cls="table-th" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="รายการสินค้า" f="name" isP={false} minW="220px" cls="table-th" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="Supplier" f="printer" isP={false} minW="130px" cls="table-th text-center" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="ราคาปก" f="price" isP={false} minW="75px" cls="table-th text-right" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="% ส่วนลด" f="discount" isP={false} minW="75px" cls="table-th text-center text-purple-700" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="รายรับสุทธิ/เล่ม" f="netPrice" isP={false} minW="100px" cls="table-th text-right text-blue-700" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="จำนวนผลิต" f="produceQty" isP={false} minW="90px" cls="table-th text-right text-[#002060]" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="ต้นทุน/เล่ม" f="cost" isP={false} minW="80px" cls="table-th text-right text-red-600" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="มูลค่าต้นทุนรวม" f="totCost" isP={false} minW="100px" cls="table-th text-right text-red-600" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="BEP (เล่ม)" f="bepQty" isP={false} minW="95px" cls="table-th text-right text-emerald-800 bg-emerald-100" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="%BEP/ผลิต" f="bepPct" isP={false} minW="80px" cls="table-th text-center" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><Th l="กำไรจริงเมื่อขายหมด" f="expectedProfit" isP={false} minW="110px" cls="table-th text-right text-teal-700" sortC={sortConfig} sortP={planSortConfig} setSortC={setSortConfig} setSortP={setPlanSortConfig}/><th className="table-th text-center w-28">สถานะคุ้มทุน</th></tr></thead><tbody>{fData.map(p=>{const pr=parseNum(p.price),cst=parseNum(p.cost),qty=parseNum(p.produceQty),disc=(p.discount!==undefined&&p.discount!=="")?parseNum(p.discount):parseNum(avgDisc),net=pr*(1-(disc/100)),tc=qty*cst,bep=(net>0&&tc>0)?Math.ceil(tc/net):0,bp=qty>0?((bep/qty)*100).toFixed(1):"0.0",ep=(qty*net)-tc,pass=bep>0&&bep<=qty;return(<tr key={"bep_"+p.id} className="hover:bg-emerald-50/30"><td className="table-td px-2 font-bold text-gray-600">{p.productCode||'-'}</td><td className="table-td px-2 font-bold text-[#002060]">{p.name}</td><td className="table-td px-2 text-center font-bold">{p.printer||'-'}</td><td className="table-td px-2 text-right">{formatNum(pr,0)}</td><td className="table-td"><input value={formatInput(disc)} onChange={e=>handleCellEdit(p.id,'discount',e.target.value,false)} className="td-input text-center font-bold text-purple-700"/></td><td className="table-td px-2 text-right font-bold text-blue-700">{formatNum(net,2)}</td><td className="table-td px-2 text-right font-bold text-[#002060]">{formatNum(qty,0)}</td><td className="table-td px-2 text-right font-bold text-red-600">{formatNum(cst,2)}</td><td className="table-td px-2 text-right font-bold text-red-600">{formatNum(tc,0)}</td><td className="table-td px-2 text-right font-black text-emerald-800 bg-emerald-50">{bep>0?formatNum(bep,0):'-'}</td><td className="table-td px-2 text-center font-bold text-xs">{bep>0?(bp+"%"):'-'}</td><td className="table-td px-2 text-right font-bold text-teal-700">{tc>0?formatNum(ep,0):'-'}</td><td className="table-td text-center px-2">{tc<=0?'-':pass?<span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-[11px] font-bold">✓ คุ้มทุน</span>:<span className="bg-red-100 text-red-700 px-2 py-0.5 rounded text-[11px] font-bold">⚠️ เกินยอด</span>}</td></tr>);})}</tbody><tfoot><tr className="sticky-footer font-bold text-xs"><td colSpan="6" className="text-right text-gray-600 p-2.5">สรุปรวม:</td><td className="text-right text-[#002060] font-black text-sm p-2.5">{formatNum(dTots.q,0)} เล่ม</td><td></td><td className="text-right text-red-600 font-black text-sm p-2.5">{formatNum(dTots.c,0)} ฿</td><td className="text-right text-emerald-800 bg-emerald-100 font-black text-sm p-2.5">{formatNum(dTots.bepSum,0)} เล่ม</td><td className="text-center text-purple-800 font-black text-sm p-2.5">{dTots.q>0?((dTots.bepSum/dTots.q)*100).toFixed(1):0}%</td><td className="text-right text-teal-700 font-black text-sm p-2.5">{formatNum(dTots.profitSum,0)} ฿</td><td></td></tr></tfoot></table>)}
           <datalist id="supp-list">{(settings.printers||[]).map(pr=><option key={pr} value={pr}/>)}</datalist>
@@ -888,7 +926,10 @@ function App(){
           <div className="bg-white p-4 rounded-xl border-2 border-sky-200 shadow-sm space-y-3">
             <div className="flex flex-wrap justify-between items-center gap-2">
               <div className="font-bold text-sm text-[#002060]">📤 บันทึกชุดข้อมูลปัจจุบันเป็นไฟล์ขึ้น Google Drive:</div>
-              <a href={DRIVE_FOLDER_URL} target="_blank" rel="noreferrer" className="btn btn-outline py-1 text-xs">📂 เปิดโฟลเดอร์ Google Drive</a>
+              <div className="flex gap-2 flex-wrap">
+                <label className="btn btn-outline py-1 text-xs cursor-pointer">📥 เปิดไฟล์ .json จากเครื่อง<input type="file" accept=".json,application/json" className="hidden" onChange={handleImportLocalJsonFile}/></label>
+                <a href={DRIVE_FOLDER_URL} target="_blank" rel="noreferrer" className="btn btn-outline py-1 text-xs">📂 เปิดโฟลเดอร์ Google Drive</a>
+              </div>
             </div>
             <div className="p-2.5 rounded-lg bg-sky-50 border border-sky-200 flex flex-wrap justify-between items-center gap-2 text-xs">
               <div><span className="text-slate-600">ชื่อไฟล์ที่จะบันทึกอัตโนมัติ:</span> <b className="text-sky-900 text-sm font-mono">{previewNextSaveFileName}.json</b></div>
