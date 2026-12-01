@@ -47,10 +47,11 @@ body{background:#f1f5f9;font-family:'Inter','Sarabun',sans-serif;margin:0;paddin
 <script type="text/babel">
 const {useState,useEffect,useMemo,Component}=React;
 const VERSION_SHORT="V2.29";
-const VERSION="Version 2.29 (Multi-User Cloud + Full Supplier + 15-Col TH Sarabun Report)";
+const VERSION="Version 2.29 (Drive Save File .v1.x + Full Supplier + 15-Col TH Sarabun Report)";
 const CURRENT_DATE=new Date().toLocaleDateString('th-TH',{year:'numeric',month:'long',day:'numeric'});
 const DEFAULT_GAS_URL="https://script.google.com/macros/s/AKfycbzsn-az6Z9BbYaYRi40K-UhYK6znciva8chJX-3lJ4KjzMvEqpSrOtwRxSi__bkoCOucQ/exec";
 const DEFAULT_SHEET_URL="https://docs.google.com/spreadsheets/d/1FE5BRObnJ-HPHkyEszs4fZxeSOsXEb7YvlUKW9mLg9Y/edit?gid=810971632#gid=810971632";
+const DRIVE_FOLDER_URL="https://drive.google.com/drive/u/0/folders/1kTLD-JYh1K3dWYd1hpfOXKArcFYE2K0N";
 
 const extractSheetId=u=>{const m=String(u||"").match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);return m?m[1]:String(u||"").trim();};
 const fetchSheetViaGviz=(u,sheetName)=>new Promise((resolve,reject)=>{
@@ -83,6 +84,33 @@ const formatNum=(n,dec)=>{if(n===null||n===undefined||n==='')return"0";const c=S
 const parseNum=s=>{if(s===null||s===undefined||s==='')return 0;if(typeof s==='number')return isNaN(s)?0:s;const m=String(s).replace(/,/g,'').match(/-?\d+(\.\d+)?/);return m?Number(m[0]):0;};
 const formatInput=v=>{if(v===null||v===undefined||v==='')return"";let s=String(v).replace(/,/g,'').replace(/[^\d.-]/g,'');if(s==='-'||s==='.'||s==='-.')return s;let p=s.split('.'),ip=parseInt(p[0],10),r=isNaN(ip)?'':ip.toLocaleString('en-US');if(p.length>1)r+='.'+p[1].slice(0,2);return r;};
 const getRecQty=(p,sf)=>{if(!p)return 0;const b=Math.max(0,parseNum(p.target)-parseNum(p.stock));return b+Math.ceil(b*(parseNum(sf)/100));};
+
+function buildBasePrefixFromDoc(docNo){
+  const now=new Date();
+  const dd=String(now.getDate()).padStart(2,'0');
+  const mm=String(now.getMonth()+1).padStart(2,'0');
+  const yyyy=String(now.getFullYear());
+  const rawNo=String(docNo||'001').replace(/^Pur:\d+-/i,'').trim()||'001';
+  const cleanNo=/^\d+$/.test(rawNo)?rawNo.padStart(3,'0'):rawNo;
+  return `purchase.${dd}-${mm}-${yyyy}-${cleanNo}`;
+}
+
+function computeNextVersionTag(existingFiles,basePrefix,isAdminPass1111,hasLoadedExisting){
+  const tags=[];
+  (existingFiles||[]).forEach(f=>{
+    if(f&&String(f.basePrefix||'')===basePrefix&&f.versionTag){
+      tags.push(String(f.versionTag).trim());
+    }
+  });
+  if(tags.length===0)return 'v1.0';
+  if(isAdminPass1111&&!hasLoadedExisting)return 'v1.0';
+  let maxMinor=0;
+  tags.forEach(t=>{
+    const m=t.match(/^v(\d+)\.(\d+)$/i);
+    if(m&&Number(m[1])===1)maxMinor=Math.max(maxMinor,Number(m[2]));
+  });
+  return `v1.${maxMinor+1}`;
+}
 
 function isSameProduct(p1,p2){
   if(!p1||!p2)return false;
@@ -178,7 +206,7 @@ function parseRawRowsToState(tab1Rows,tab2Rows,masterRows,suppRows,defDisc){
 }
 
 function getDocxHTML(opts){
-  const {dataArr=[],planArr=[],masterArr=[],mode='pur',safePct=0,aiRef='',docNo='Pur:6911-001',avgDisc=30,logoSrc=DEFAULT_LOGO_DATA_URI,orient='landscape',useSurplusColor=true,surplusThresh=50,showAiAppendix=true,execComment='',fiscalYear='2569',filterLabel=''}=opts;
+  const {dataArr=[],planArr=[],masterArr=[],mode='pur',safePct=0,aiRef='',docNo='Pur:6911-001',avgDisc=30,logoSrc=DEFAULT_LOGO_DATA_URI,orient='landscape',useSurplusColor=true,surplusThresh=50,showAiAppendix=true,execComment='',fiscalYear='2569',filterLabel='',fileTagLabel=''}=opts;
   const tableFontSize=opts.tableFontSize||(orient==='portrait'?'11pt':'13.5pt');
   const isPlan=mode==='plan';
   const fontRule="font-family:'TH Sarabun New','TH Sarabun PSK','Sarabun',sans-serif;mso-ascii-font-family:'TH Sarabun New';mso-hansi-font-family:'TH Sarabun New';mso-bidi-font-family:'TH Sarabun New';";
@@ -234,7 +262,11 @@ function getDocxHTML(opts){
     `<div style="margin-top:10px;page-break-inside:avoid;"><div style="${bodyCss}font-weight:bold;color:#002060;border-bottom:1.5px solid #002060;margin-bottom:4px;">4. บทวิเคราะห์ AI (ส่วนที่ 3): กำไรสุทธิจริงต่อหน่วย (หลังหักส่วนลดการค้า) และเพดานต้นทุน Supplier แนะนำ</div><table class="doc-table"><colgroup><col style="width:4%"><col style="width:18%"><col style="width:7%"><col style="width:9%"><col style="width:8%"><col style="width:14%"><col style="width:11%"><col style="width:9%"><col style="width:20%"></colgroup><thead><tr><th style="${thCss}">ที่</th><th style="${thCss}">รายการสินค้า</th><th style="${thCss}">ราคาปก</th><th style="${thCss}">สุทธิ(-${avgDisc}%)</th><th style="${thCss}">ทุนที่ใช้</th><th style="${thCss}">กำไรจริง/เล่ม (บ./%)</th><th style="${thCss}">กำไรรวม(บ.)</th><th style="${thCss}">เพดานทุนแนะนำ</th><th style="${thCss}">ข้อเสนอแนะควบคุมต้นทุน</th></tr></thead><tbody>${cmRows}</tbody></table><p style="${bodyCss}margin:3px 0;"><b>หมายเหตุต้นทุน:</b> เกณฑ์ควบคุม BEP ไม่เกิน 40% ของยอดพิมพ์ (ผ่านเกณฑ์ ${items.length-overC} รายการ, ควรต่อรองลดทุน ${overC} รายการ) จัดเก็บเป็นฐานอ้างอิงปี ${fiscalYear}</p></div>`;
   }
 
-  const filterBanner=filterLabel?`<div style="margin:4px 0 6px 0;padding:4px 8px;border:1px solid #0284c7;background:#f0f9ff;color:#0369a1;${bodyCss}"><b>🔎 เงื่อนไขที่แสดงในรายงาน:</b> ${filterLabel}${aiRef?' | <b>อ้างอิง:</b> '+aiRef:''}</div>`:'';
+  const infoParts=[];
+  if(filterLabel)infoParts.push(`<b>เงื่อนไขที่แสดง:</b> ${filterLabel}`);
+  if(fileTagLabel)infoParts.push(`<b>ไฟล์:</b> ${fileTagLabel}`);
+  if(aiRef)infoParts.push(`<b>อ้างอิง:</b> ${aiRef}`);
+  const filterBanner=infoParts.length?`<div style="margin:4px 0 6px 0;padding:4px 8px;border:1px solid #0284c7;background:#f0f9ff;color:#0369a1;${bodyCss}">🔎 ${infoParts.join(' | ')}</div>`:'';
   const pageCss=orient==='landscape'?'@page Section1{size:841.9pt 595.3pt;mso-page-orientation:landscape;margin:26pt}':'@page Section1{size:595.3pt 841.9pt;mso-page-orientation:portrait;margin:24pt 20pt}';
   return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet"><style>${pageCss}div.Section1{page:Section1}body,p,div,span,table,th,td,b{${bodyCss}}table.doc-table{width:100%;border-collapse:collapse;border:1px solid #000;table-layout:fixed}tr{page-break-inside:avoid}thead{display:table-header-group}</style></head><body style="${bodyCss}margin:0"><div class="Section1"><table style="width:100%;border:none;margin-bottom:4px"><tr><td style="width:20%;border:none"><img src="${logoSrc}" width="60" style="width:60px;height:auto"/></td><td style="width:60%;border:none;text-align:center"><p style="${fontRule}font-size:20pt;font-weight:bold;margin:0">บันทึกภายใน</p><p style="${bodyCss}font-weight:bold;margin:0;color:#002060">รายงานขออนุมัติการผลิต วิเคราะห์จุดคุ้มทุน (BEP) และแผนงบประมาณต่อเนื่อง</p></td><td style="width:20%;border:none;text-align:right;white-space:nowrap;${bodyCss}"><b>เลขที่เอกสาร:</b> ${docNo}<br><b>ปีฐานอ้างอิง:</b> ${fiscalYear}</td></tr></table><table style="width:100%;border:none;margin-bottom:4px;${bodyCss}"><tr><td style="border:none;width:58%"><b>ส่วนงาน:</b> ส่วนงานเลขานุการและจัดซื้อ</td><td style="border:none;width:42%;text-align:right"><b>วันที่:</b> ${CURRENT_DATE}</td></tr><tr><td style="border:none"><b>เรียน:</b> กรรมการผู้จัดการ &nbsp;&nbsp; <b>ผ่าน:</b> ผู้จัดการทั่วไป</td><td style="border:none;text-align:right"><b>เกณฑ์คำนวณรายรับสุทธิ:</b> ราคาปก หักส่วนลดการค้าเฉลี่ย ${avgDisc}%</td></tr></table><div style="border-top:1.5px solid #000;margin-bottom:6px"></div>${filterBanner}<div style="${bodyCss}font-weight:bold;color:#002060;margin-bottom:3px">1. ตารางสรุปรายการขออนุมัติผลิต เปรียบเทียบคลังยกมา เป้าขาย และจุดคุ้มทุน (BEP)</div>${mainTbl}<div style="margin:5px 0;padding:5px 8px;border:1px solid #475569;background:#f8fafc;${bodyCss}"><b>📌 สมมติฐานอ้างอิง:</b> เงื่อนไขปีฐาน ${fiscalYear} (ส่วนลด ${avgDisc}%) | กำไรสุทธิรวมเมื่อขายครบยอดพิมพ์: <b>${formatNum(sProf,0)} บาท</b> | สี เกิน/(ขาด): <span style="color:#047857;font-weight:bold">เขียว = เกินเป้า &ge; ${surplusThresh}%</span>, <span style="color:#dc2626;font-weight:bold">แดง = ต่ำกว่า ${surplusThresh}%</span></div>${aiHtml}${execComment?`<div style="margin-top:10px;page-break-inside:avoid"><div style="${bodyCss}font-weight:bold;color:#002060;border-bottom:1.5px solid #002060;margin-bottom:4px">5. ความเห็นเพิ่มเติม / เงื่อนไขประกอบการขออนุมัติ</div><div style="border:1px solid #000;padding:6px 10px;${bodyCss}">${String(execComment).replace(/\n/g,'<br>')}</div></div>`:''}<table style="width:100%;border:none;margin-top:22px;text-align:center;page-break-inside:avoid;${bodyCss}"><tr><td style="border:none;width:33%"><p style="${bodyCss}margin-bottom:26px">(ลงชื่อ)............................................</p><p style="${bodyCss}margin:0"><b>ผู้จัดทำ / วิเคราะห์แผน</b></p></td><td style="border:none;width:33%"><p style="${bodyCss}margin-bottom:26px">(ลงชื่อ)............................................</p><p style="${bodyCss}margin:0"><b>ผู้ตรวจสอบ / นำเสนอ</b></p></td><td style="border:none;width:34%"><p style="${bodyCss}margin-bottom:26px">(ลงชื่อ)............................................</p><p style="${bodyCss}margin:0"><b>ผู้อนุมัติ (กรรมการผู้จัดการ)</b></p></td></tr></table></div></body></html>`;
 }
@@ -251,11 +283,12 @@ const Th=({l,f,isP,minW,cls="",sortC,sortP,setSortC,setSortP})=>{
 };
 
 function App(){
-  const [view,setView]=useState('login'),[pwd,setPwd]=useState(""),[showPwd,setShowPwd]=useState(false),[err,setErr]=useState(""),[role,setRole]=useState(null),[tab,setTab]=useState('plan');
+  const [view,setView]=useState('login'),[pwd,setPwd]=useState(""),[showPwd,setShowPwd]=useState(false),[err,setErr]=useState(""),[role,setRole]=useState(null),[passCodeUsed,setPassCodeUsed]=useState(""),[tab,setTab]=useState('plan');
   const [isLoading,setIsLoading]=useState(false),[loadText,setLoadText]=useState("");
   const [gasUrl,setGasUrl]=useState(()=>safeStorage.get('p_gas_url')||DEFAULT_GAS_URL),[sheetUrl,setSheetUrl]=useState(()=>safeStorage.get('p_sheet_url')||DEFAULT_SHEET_URL);
   const [cloudPing,setCloudPing]=useState({status:'idle',latency:0,msg:'พร้อมเชื่อมต่อ',latestBy:'',latestTime:''});
   const [fiscalYear,setFiscalYear]=useState("2569"),[simMode,setSimMode]=useState({active:false,sourceName:"",sourceId:""}),[cloudVersions,setCloudVersions]=useState([]),[newVerForm,setNewVerForm]=useState({name:"",year:"2569",lockType:"DRAFT"});
+  const [driveFiles,setDriveFiles]=useState([]),[loadedFileMeta,setLoadedFileMeta]=useState(null),[fileFilterText,setFileFilterText]=useState(""),[saveFileForm,setSaveFileForm]=useState({savedBy:"",note:""});
   const [docSeq,setDocSeq]=useState(1),[docNo,setDocNo]=useState(()=>generateDocNo(1)),[avgDisc,setAvgDisc]=useState(30),[previewMode,setPreviewMode]=useState(null),[reportScope,setReportScope]=useState('filtered');
   const [docOrient,setDocOrient]=useState('landscape'),[docTableFont,setDocTableFont]=useState('13.5pt'),[useSurplusColor,setUseSurplusColor]=useState(true),[surplusThresh,setSurplusThresh]=useState(50),[showAiAppendix,setShowAiAppendix]=useState(true);
   const [execComment,setExecComment]=useState("1. เห็นควรอนุมัติจัดพิมพ์ตามจำนวนและผู้จัดพิมพ์ (Supplier) ที่เสนอ โดยจัดเก็บข้อมูลรอบนี้เป็นฐานอ้างอิงประจำปี\n2. รายการที่มีสัดส่วนจุดคุ้มทุน (BEP) สูงเกิน 40% ของยอดพิมพ์ ให้ฝ่ายจัดซื้อเจรจาต่อรองราคาต้นทุนในรอบถัดไป");
@@ -263,10 +296,17 @@ function App(){
   const [isMax,setIsMax]=useState(false),[showHead,setShowHead]=useState(true),[showTools,setShowTools]=useState(true),[planDashExp,setPlanDashExp]=useState(true),[dashExp,setDashExp]=useState(true),[bepDashExp,setBepDashExp]=useState(true);
   const [data,setData]=useState([]),[planData,setPlanData]=useState([]),[settings,setSettings]=useState({printers:['โรงพิมพ์ A','โรงพิมพ์ B'],products:[],suppliers:[]}),[historyList,setHistoryList]=useState([]),[filesUploaded,setFilesUploaded]=useState({target:"",stock:"",db:""});
   const [filters,setFilters]=useState({g:'',n:'',t:''}),[sortConfig,setSortConfig]=useState({key:null,direction:'asc'}),[planSortConfig,setPlanSortConfig]=useState({key:null,direction:'asc'}),[safePct,setSafePct]=useState(0);
-  const [modals,setModals]=useState({set:false,ai:false,sheet:false,restore:false,preview:false,history:false,bid:false,bulk:false,health:false,suppCard:false,cloud:false,versions:false});
+  const [modals,setModals]=useState({set:false,ai:false,sheet:false,restore:false,preview:false,history:false,bid:false,bulk:false,health:false,suppCard:false,cloud:false,versions:false,saveFiles:false});
   const [setMenu,setSetMenu]=useState(1),[suppCardFilter,setSuppCardFilter]=useState(""),[quickSuppName,setQuickSuppName]=useState(""),[aiRef,setAiRef]=useState(""),[aiData,setAiData]=useState({targets:[],shorts:[]}),[sheetSel,setSheetSel]=useState({wb:null,type:'',name:''}),[bulkData,setBulkData]=useState({discount:"",printer:""});
   const [newProd,setNewProd]=useState({id:null,group:"",productCode:"",name:"",price:"",stock:0,sold:0,target:0}),[newSupp,setNewSupp]=useState({id:null,supplierName:"",productCode:"",productName:"",cost:"",printQty:"",suppRef:"",creditTerm:""});
   const [newHistName,setNewHistName]=useState(""),[bidItem,setBidItem]=useState(null),[bids,setBids]=useState([]),[healthReport,setHealthReport]=useState({status:'OK',checks:[]});
+
+  const isPass1111=passCodeUsed==='pass1111'||role==='admin';
+  const activeBasePrefix=useMemo(()=>loadedFileMeta&&loadedFileMeta.basePrefix?loadedFileMeta.basePrefix:buildBasePrefixFromDoc(docNo),[loadedFileMeta,docNo]);
+  const previewNextSaveFileName=useMemo(()=>{
+    const nextTag=computeNextVersionTag(driveFiles,activeBasePrefix,isPass1111,Boolean(loadedFileMeta));
+    return `${activeBasePrefix}.${nextTag}`;
+  },[driveFiles,activeBasePrefix,isPass1111,loadedFileMeta]);
 
   const sendAuditLog=(act,st,note,uRole)=>{if(!gasUrl)return;fetch(gasUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'log',savedBy:uRole||role||'User',logAction:act,status:st,userAgent:navigator.userAgent,note:note||VERSION})}).catch(()=>{});};
   const testCloudPing=silent=>{
@@ -292,6 +332,108 @@ function App(){
     if(parsed.settings)setSettings(mergeSupplierSettings(parsed.settings,parsed.extraSuppliers));
     if(parsed.filesUploaded)setFilesUploaded(parsed.filesUploaded);
     if(!silent)alert("✅ ดึงข้อมูลสำเร็จ!\n• แหล่งข้อมูล: "+(label||"Google Sheets")+"\n• แผนผลิต: "+(parsed.planData?parsed.planData.length:0)+" รายการ | วิเคราะห์จัดซื้อ: "+(parsed.data?parsed.data.length:0)+" รายการ");
+  };
+
+  const fetchPurchaseFilesList=silent=>{
+    if(!silent){setLoadText("กำลังโหลดรายการไฟล์จัดซื้อจาก Google Drive...");setIsLoading(true);}
+    fetch(gasUrl+"?action=list_purchase_files&_="+Date.now(),{method:'GET',redirect:'follow'}).then(r=>r.json()).then(res=>{
+      if(!silent)setIsLoading(false);
+      if(res&&Array.isArray(res.files)){
+        setDriveFiles(res.files);
+        safeStorage.set('p_drive_files',res.files);
+      }
+    }).catch(()=>{
+      if(!silent)setIsLoading(false);
+      fetchSheetViaGviz(sheetUrl,"Purchase_Files").then(gRes=>{
+        const mapped=(gRes.rows||[]).map(r=>{
+          const c=r._rawCells||[];
+          if(!c[0]||String(c[0])==='File_Name')return null;
+          return{fileName:String(c[0]),basePrefix:String(c[1]||''),versionTag:String(c[2]||''),docNo:String(c[3]||''),savedBy:String(c[4]||''),isAdminPass1111:String(c[5]||''),parentFile:String(c[6]||'-'),timestamp:String(c[7]||''),driveUrl:String(c[8]||''),note:String(c[9]||'')};
+        }).filter(Boolean).reverse();
+        setDriveFiles(mapped);
+      }).catch(()=>{});
+    });
+  };
+
+  const handleSavePurchaseFileToDrive=()=>{
+    if(!planData.length&&!data.length)return alert("⚠️ ยังไม่มีข้อมูลในตารางสำหรับบันทึกเป็นไฟล์");
+    const actorName=String(saveFileForm.savedBy||'').trim()||(isPass1111?'Admin (pass1111)':('User ('+(passCodeUsed||'Team')+')'));
+    const nextTag=computeNextVersionTag(driveFiles,activeBasePrefix,isPass1111,Boolean(loadedFileMeta));
+    const targetFullName=`${activeBasePrefix}.${nextTag}`;
+    const snapObj={data,planData,settings,filesUploaded,docNo,avgDisc,fiscalYear,execComment};
+
+    setLoadText(`กำลังบันทึกไฟล์ ${targetFullName}.json ขึ้น Google Drive...`);setIsLoading(true);
+    fetch(gasUrl,{
+      method:'POST',
+      mode:'no-cors',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({
+        action:"save_purchase_file",
+        docNo,
+        basePrefix:activeBasePrefix,
+        parentFileName:loadedFileMeta?loadedFileMeta.fileName:"",
+        savedBy:actorName,
+        passCode:passCodeUsed,
+        isAdminPass1111:isPass1111,
+        note:String(saveFileForm.note||'').trim(),
+        snapshot:JSON.stringify(snapObj),
+        planData,
+        data,
+        settings
+      })
+    }).then(()=>{
+      setIsLoading(false);
+      const nowStr=new Date().toLocaleString('th-TH');
+      const newMeta={fileName:targetFullName,basePrefix:activeBasePrefix,versionTag:nextTag,docNo,savedBy:actorName,parentFile:loadedFileMeta?loadedFileMeta.fileName:'-',timestamp:nowStr,driveUrl:DRIVE_FOLDER_URL,note:String(saveFileForm.note||'').trim()};
+      setLoadedFileMeta(newMeta);
+      setDriveFiles(prev=>{const up=[newMeta].concat(prev);safeStorage.set('p_drive_files',up);return up;});
+      setSaveFileForm(Object.assign({},saveFileForm,{note:""}));
+      alert(`✅ บันทึกไฟล์เรียบร้อยแล้ว!\n• ชื่อไฟล์: ${targetFullName}.json\n• ผู้บันทึก: ${actorName}\n• โฟลเดอร์: Google Drive`);
+      setTimeout(()=>fetchPurchaseFilesList(true),1200);
+    }).catch(e=>{
+      setIsLoading(false);
+      alert("⚠️ บันทึกไฟล์ไม่สำเร็จ: "+e.message);
+    });
+  };
+
+  const handleOpenPurchaseFile=(fileItem,openReportDirect)=>{
+    const applyFilePayload=rawObj=>{
+      const snapStr=rawObj&&rawObj.snapshot?rawObj.snapshot:null;
+      let parsed=null;
+      if(typeof snapStr==='string'&&snapStr.trim().startsWith('{'))parsed=JSON.parse(snapStr);
+      else if(snapStr&&typeof snapStr==='object')parsed=snapStr;
+      else parsed={planData:rawObj.planData||[],data:rawObj.data||[],settings:rawObj.settings||settings,docNo:rawObj.docNo||docNo};
+
+      applyParsedData(parsed,fileItem.fileName,true);
+      setLoadedFileMeta({
+        fileName:fileItem.fileName,
+        basePrefix:fileItem.basePrefix||buildBasePrefixFromDoc(parsed.docNo||docNo),
+        versionTag:fileItem.versionTag||'v1.0',
+        docNo:fileItem.docNo||parsed.docNo||docNo,
+        savedBy:fileItem.savedBy||'-',
+        timestamp:fileItem.timestamp||'',
+        driveUrl:fileItem.driveUrl||DRIVE_FOLDER_URL,
+        note:fileItem.note||''
+      });
+      setModals(m=>Object.assign({},m,{saveFiles:false}));
+      if(openReportDirect){
+        setReportScope('all');
+        setPreviewMode('pur');
+        setModals(m=>Object.assign({},m,{preview:true}));
+      }else{
+        alert(`📂 เปิดไฟล์ ${fileItem.fileName} เรียบร้อยแล้ว\nสร้าง/บันทึกโดย: ${fileItem.savedBy} (${fileItem.timestamp})`);
+      }
+    };
+
+    setLoadText(`กำลังเปิดไฟล์ ${fileItem.fileName}...`);setIsLoading(true);
+    fetch(gasUrl+"?action=get_purchase_file&fileName="+encodeURIComponent(fileItem.fileName)+"&_="+Date.now(),{method:'GET',redirect:'follow'})
+      .then(r=>r.json())
+      .then(res=>{
+        setIsLoading(false);
+        if(res&&res.status==='ok'&&res.fileData)applyFilePayload(res.fileData);
+        else alert("⚠️ ไม่พบเนื้อหาไฟล์บน Google Drive (ตรวจสอบว่าได้ Deploy รหัส.gs รุ่นล่าสุดแล้ว)");
+      })
+      .catch(e=>{setIsLoading(false);alert("⚠️ เปิดไฟล์ไม่สำเร็จ: "+e.message);});
   };
 
   const pullFromGoogleSheets=(pullMode='smart',silent=false)=>{
@@ -356,7 +498,7 @@ function App(){
     if(simMode.active){alert("🧪 คุณกำลังอยู่ใน 'โหมดจำลองการคิด' ระบบบล็อกการบันทึกทับงานหลักของทีม กรุณาบันทึกแยกเป็น Version แทน");if(cb)cb();return;}
     if(!planData.length&&!data.length&&!(settings.products&&settings.products.length)){if(!isLogout)alert("⚠️ ตารางว่างเปล่า ระบบไม่อนุญาตให้บันทึกทับข้อมูลเดิม");if(cb)cb();return;}
     setLoadText("กำลังบันทึกข้อมูลขึ้น Google Sheets...");setIsLoading(true);
-    const actor=role==='admin'?'Admin':'User',nowStr=new Date().toLocaleString('th-TH');
+    const actor=isPass1111?'Admin (pass1111)':('User ('+(passCodeUsed||'Team')+')'),nowStr=new Date().toLocaleString('th-TH');
     fetch(gasUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:"backup",timestamp:nowStr,version:VERSION,savedBy:actor,docNo,planData,data,settings,filesUploaded,snapshot:JSON.stringify({data,planData,settings,filesUploaded,docNo,avgDisc,fiscalYear,execComment})})}).then(()=>{
       setIsLoading(false);
       setCloudPing(p=>Object.assign({},p,{latestBy:actor,latestTime:nowStr}));
@@ -379,7 +521,7 @@ function App(){
     if(!newVerForm.name.trim())return alert("กรุณาตั้งชื่อ Version การวิเคราะห์");
     if(!planData.length&&!data.length)return alert("ไม่มีข้อมูลตารางสำหรับบันทึกเป็น Version");
     setLoadText("กำลังบันทึก Version การวิเคราะห์ขึ้น Google Sheets...");setIsLoading(true);
-    const actor=role==='admin'?'Admin':'User',lt=simMode.active?"SIMULATION":newVerForm.lockType;
+    const actor=isPass1111?'Admin (pass1111)':('User ('+(passCodeUsed||'Team')+')'),lt=simMode.active?"SIMULATION":newVerForm.lockType;
     fetch(gasUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:"save_version",versionId:"VER-"+Date.now(),timestamp:new Date().toLocaleString('th-TH'),fiscalYear:newVerForm.year||fiscalYear,versionName:newVerForm.name.trim(),lockType:lt,docNo,savedBy:actor,avgDisc,planCount:planData.length,purCount:data.length,totalCost:dTots.c,userComment:execComment,snapshot:JSON.stringify({data,planData,settings,filesUploaded,docNo,avgDisc,fiscalYear:newVerForm.year||fiscalYear,execComment})})}).then(()=>{
       setIsLoading(false);setNewVerForm(Object.assign({},newVerForm,{name:""}));alert("✅ บันทึก Version เรียบร้อยแล้ว!");setTimeout(fetchCloudVersions,800);
     }).catch(e=>{setIsLoading(false);alert("⚠️ บันทึกไม่สำเร็จ: "+e.message);});
@@ -410,12 +552,13 @@ function App(){
   };
 
   useEffect(()=>{
-    let hd=false;const sp=safeStorage.get('p_plan'),sd=safeStorage.get('p_data'),ss=safeStorage.get('p_sets'),sf=safeStorage.get('p_files'),sh=safeStorage.get('p_hist'),sr=safeStorage.get('p_ref'),sSeq=safeStorage.get('p_doc_seq'),sDoc=safeStorage.get('p_doc_no'),sDisc=safeStorage.get('p_avg_disc');
+    let hd=false;const sp=safeStorage.get('p_plan'),sd=safeStorage.get('p_data'),ss=safeStorage.get('p_sets'),sf=safeStorage.get('p_files'),sh=safeStorage.get('p_hist'),sr=safeStorage.get('p_ref'),sSeq=safeStorage.get('p_doc_seq'),sDoc=safeStorage.get('p_doc_no'),sDisc=safeStorage.get('p_avg_disc'),sDf=safeStorage.get('p_drive_files');
     const cDisc=sDisc!==null&&sDisc!==undefined?(Number(sDisc)||30):30;
     if(Array.isArray(sp)&&sp.length){setPlanData(sp.filter(Boolean));hd=true;}
     if(Array.isArray(sd)&&sd.length){setData(sd.filter(Boolean).map(r=>calculateValues(r,cDisc)));hd=true;}
     if(ss)setSettings(mergeSupplierSettings(ss,[]));
     if(sf)setFilesUploaded(sf);if(Array.isArray(sh))setHistoryList(sh.filter(Boolean));if(sr)setAiRef(String(sr));
+    if(Array.isArray(sDf))setDriveFiles(sDf);
     if(sSeq)setDocSeq(Number(sSeq)||1);if(sDoc)setDocNo(String(sDoc));setAvgDisc(cDisc);
     if(hd)setModals(m=>Object.assign({},m,{restore:true}));
     setTimeout(()=>testCloudPing(true),400);
@@ -447,7 +590,8 @@ function App(){
       orient:docOrient,
       tableFontSize:docTableFont,
       useSurplusColor,surplusThresh,showAiAppendix,execComment,fiscalYear,
-      filterLabel:useFiltered?(activeFilterSummary||('เฉพาะรายการที่กรอง (แท็บปัจจุบัน)')):'ทั้งหมด (ไม่กรองข้อมูล)'
+      filterLabel:useFiltered?(activeFilterSummary||('เฉพาะรายการที่กรอง (แท็บปัจจุบัน)')):'ทั้งหมด (ไม่กรองข้อมูล)',
+      fileTagLabel:loadedFileMeta?`${loadedFileMeta.fileName} (โดย ${loadedFileMeta.savedBy})`:''
     };
   };
 
@@ -459,7 +603,7 @@ function App(){
 
   const handleOrient=o=>{setDocOrient(o);if(o==='portrait'){setDocTableFont('11pt');setDocPadY(10);setDocPadX(8);}else{setDocTableFont('13.5pt');setDocPadY(11);setDocPadX(11);}};
   const handlePrintPDF=m=>{const w=window.open('','_blank','width=1120,height=820');if(!w)return window.print();w.document.open();w.document.write(getDocxHTML(getReportOpts(m)));w.document.close();setTimeout(()=>{w.focus();w.print();},600);};
-  const handleDirectPDF=m=>{const el=document.getElementById('a4-pdf-source');if(!el||!window.html2pdf)return handlePrintPDF(m);setLoadText("กำลังสร้าง PDF (TH Sarabun)...");setIsLoading(true);window.html2pdf().set({margin:[8,8,8,8],filename:docNo.replace(':','_')+'_'+docOrient+'.pdf',image:{type:'jpeg',quality:.98},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:docOrient}}).from(el).save().then(()=>setIsLoading(false)).catch(()=>{setIsLoading(false);handlePrintPDF(m);});};
+  const handleDirectPDF=m=>{const el=document.getElementById('a4-pdf-source');if(!el||!window.html2pdf)return handlePrintPDF(m);setLoadText("กำลังสร้าง PDF (TH Sarabun)...");setIsLoading(true);window.html2pdf().set({margin:[8,8,8,8],filename:(loadedFileMeta?loadedFileMeta.fileName:docNo.replace(':','_'))+'_'+docOrient+'.pdf',image:{type:'jpeg',quality:.98},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:docOrient}}).from(el).save().then(()=>setIsLoading(false)).catch(()=>{setIsLoading(false);handlePrintPDF(m);});};
   const handleCopyGDocs=()=>{const el=document.getElementById('a4-pdf-source');if(!el)return;const r=document.createRange();r.selectNode(el);const s=window.getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('copy');s.removeAllRanges();alert("✅ คัดลอกรายงานและตาราง 15 ช่องเรียบร้อยแล้ว! กด Ctrl+V วางลงใน Google Docs ได้ทันที");};
 
   const handleExportExcel=mode=>{
@@ -469,11 +613,11 @@ function App(){
     if(!a.length)return alert("ไม่มีข้อมูลสำหรับส่งออก");
     const d=a.map((x,i)=>{
       const mP=planData.find(p=>isSameProduct(x,p)),stk=parseNum(x.stock)||(mP?parseNum(mP.stock):0),tgt=parseNum(x.target)||(mP?parseNum(mP.target):0);
-      if(isPlan)return{"เลขเอกสาร":docNo,"ลำดับ":i+1,"รหัสสินค้า":x.productCode,"รายการสินค้า":x.name,"ราคาปก":parseNum(x.price),"เป้าขาย":tgt,"สต๊อก":stk,"ยอดผลิตแนะนำ":getRecQty(x,safePct)};
+      if(isPlan)return{"เลขเอกสาร":docNo,"ไฟล์":loadedFileMeta?loadedFileMeta.fileName:"-","ลำดับ":i+1,"รหัสสินค้า":x.productCode,"รายการสินค้า":x.name,"ราคาปก":parseNum(x.price),"เป้าขาย":tgt,"สต๊อก":stk,"ยอดผลิตแนะนำ":getRecQty(x,safePct)};
       const pr=parseNum(x.price),cst=parseNum(x.cost),qty=parseNum(x.produceQty),netP=pr*(1-avgDisc/100),totCost=qty*cst;
-      return{"เลขเอกสาร":docNo,"ปีฐาน":fiscalYear,"ลำดับ":i+1,"รหัสสินค้า":x.productCode,"รายการสินค้า":x.name,"ราคาปก":pr,"ยอดพิมพ์":qty,"ทุน/เล่ม":cst,"รวมทุน":totCost,"BEP":netP>0?Math.ceil(totCost/netP):0,"คลังยกมา":stk,"พิมพ์+คลัง":qty+stk,"เป้าขาย":tgt,"เกิน/(ขาด)":(qty+stk)-tgt,"Supplier":x.printer||'-',"หมายเหตุ":x.remark||x.suppRef||'-'};
+      return{"เลขเอกสาร":docNo,"ไฟล์":loadedFileMeta?loadedFileMeta.fileName:"-","ปีฐาน":fiscalYear,"ลำดับ":i+1,"รหัสสินค้า":x.productCode,"รายการสินค้า":x.name,"ราคาปก":pr,"ยอดพิมพ์":qty,"ทุน/เล่ม":cst,"รวมทุน":totCost,"BEP":netP>0?Math.ceil(totCost/netP):0,"คลังยกมา":stk,"พิมพ์+คลัง":qty+stk,"เป้าขาย":tgt,"เกิน/(ขาด)":(qty+stk)-tgt,"Supplier":x.printer||'-',"หมายเหตุ":x.remark||x.suppRef||'-'};
     });
-    const ws=XLSX.utils.json_to_sheet(d),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Report");XLSX.writeFile(wb,docNo.replace(':','_')+"_Executive_Report.xlsx");
+    const ws=XLSX.utils.json_to_sheet(d),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Report");XLSX.writeFile(wb,(loadedFileMeta?loadedFileMeta.fileName:docNo.replace(':','_'))+"_Executive_Report.xlsx");
   };
 
   const autoAssignBestSupplier=()=>{
@@ -497,8 +641,23 @@ function App(){
     alert(updatedCount>0?`✅ จับคู่และเลือก Supplier ที่ต้นทุนต่ำสุดให้เรียบร้อยแล้ว (${updatedCount} รายการ)`:`ℹ️ ไม่พบรายการสินค้าที่ตรงกับฐานราคา Supplier`);
   };
 
-  const handleLogin=e=>{e.preventDefault();const p=pwd.trim();if(p==='pass1111'||p==='pass2222'){const r=p==='pass1111'?'admin':'user';setRole(r);setErr("");setModals(m=>Object.assign({},m,{restore:false}));setView('main');sendAuditLog("เข้าสู่ระบบ ("+r.toUpperCase()+")","SUCCESS",VERSION,r==='admin'?'Admin':'User');if(r==='admin')setTimeout(()=>pullFromGoogleSheets('smart',true),300);}else setErr("รหัสผ่านไม่ถูกต้อง (ทดสอบใช้ pass1111 หรือ pass2222)");};
-  const handleLogout=()=>{if(window.confirm("ต้องการออกจากระบบหรือไม่?")){if(simMode.active){setSimMode({active:false,sourceName:"",sourceId:""});setRole(null);setPwd("");setView('login');return;}if((planData.length||data.length)&&window.confirm("ต้องการบันทึกข้อมูลปัจจุบันขึ้น Google Sheets Cloud ก่อนออกจากระบบหรือไม่?")){pushBackupToCloud(true,()=>{setRole(null);setPwd("");setView('login');});return;}setRole(null);setPwd("");setView('login');}};
+  const handleLogin=e=>{
+    e.preventDefault();
+    const p=pwd.trim();
+    if(p==='pass1111'){
+      setRole('admin');setPassCodeUsed('pass1111');setErr("");setModals(m=>Object.assign({},m,{restore:false}));setView('main');
+      sendAuditLog("เข้าสู่ระบบ (ADMIN pass1111)","SUCCESS",VERSION,"Admin (pass1111)");
+      setTimeout(()=>{pullFromGoogleSheets('smart',true);fetchPurchaseFilesList(true);},300);
+    }else if(p.length>=4){
+      setRole('user');setPassCodeUsed(p);setErr("");setModals(m=>Object.assign({},m,{restore:false}));setView('main');
+      sendAuditLog("เข้าสู่ระบบ (USER "+p+")","SUCCESS",VERSION,"User ("+p+")");
+      setTimeout(()=>{pullFromGoogleSheets('smart',true);fetchPurchaseFilesList(true);},300);
+    }else{
+      setErr("กรุณากรอกรหัสผ่านอย่างน้อย 4 ตัวอักษร (Admin: pass1111 หรือรหัสผู้ใช้งาน)");
+    }
+  };
+
+  const handleLogout=()=>{if(window.confirm("ต้องการออกจากระบบหรือไม่?")){if(simMode.active){setSimMode({active:false,sourceName:"",sourceId:""});setRole(null);setPassCodeUsed("");setPwd("");setView('login');return;}if((planData.length||data.length)&&window.confirm("ต้องการบันทึกข้อมูลปัจจุบันขึ้น Google Sheets Cloud ก่อนออกจากระบบหรือไม่?")){pushBackupToCloud(true,()=>{setRole(null);setPassCodeUsed("");setPwd("");setView('login');});return;}setRole(null);setPassCodeUsed("");setPwd("");setView('login');}};
 
   const processExcel=(raw,fType,fName,sName)=>{
     let curP=planData.slice(),curS=(settings.products||[]).slice(),agg={};
@@ -605,13 +764,14 @@ function App(){
   };
 
   const pTots=useMemo(()=>{let i=planData.length,t=0,s=0,r=0;planData.forEach(p=>{if(!p)return;t+=parseNum(p.target);s+=parseNum(p.stock);r+=getRecQty(p,safePct);});return{i,t,s,r};},[planData,safePct]);
-  const dTots=useMemo(()=>{let q=0,c=0,tc=0,bepSum=0,netRevSum=0,profitSum=0;data.forEach(p=>{if(!p)return;const qty=parseNum(p.produceQty),cst=parseNum(p.cost),pr=parseNum(p.price),disc=(p.discount!==undefined&&p.discount!=="")?parseNum(p.discount):parseNum(avgDisc),net=pr*(1-(disc/100)),totC=qty*cst,bep=(net>0&&tc>0)?Math.ceil(totC/net):0,rev=qty*net;q+=qty;c+=totC;tc+=(qty*pr);bepSum+=bep;netRevSum+=rev;profitSum+=(rev-totC);});return{q,c,tc,bepSum,netRevSum,profitSum};},[data,avgDisc]);
+  const dTots=useMemo(()=>{let q=0,c=0,tc=0,bepSum=0,netRevSum=0,profitSum=0;data.forEach(p=>{if(!p)return;const qty=parseNum(p.produceQty),cst=parseNum(p.cost),pr=parseNum(p.price),disc=(p.discount!==undefined&&p.discount!=="")?parseNum(p.discount):parseNum(avgDisc),net=pr*(1-(disc/100)),totC=qty*cst,bep=(net>0&&tc>0)?Math.ceil(tc/net):0,rev=qty*net;q+=qty;c+=totC;tc+=(qty*pr);bepSum+=bep;netRevSum+=rev;profitSum+=(rev-totC);});return{q,c,tc,bepSum,netRevSum,profitSum};},[data,avgDisc]);
   const groupedSuppliers=useMemo(()=>{const g={};(settings.printers||[]).forEach(pr=>{g[pr]=[];});(settings.suppliers||[]).filter(Boolean).forEach(s=>{const k=s.supplierName||'ไม่ระบุ';if(!g[k])g[k]=[];g[k].push(s);});return g;},[settings.printers,settings.suppliers]);
 
   const fPlanData=useMemo(()=>{let d=planData.slice().filter(Boolean);if(planSortConfig.key)d.sort((a,b)=>sortFn(a,b,planSortConfig));return d.filter(i=>(!filters.g||String(i.group||'').includes(filters.g))&&(!filters.n||String(i.name||'').toLowerCase().includes(filters.n.toLowerCase()))&&(!filters.t||Object.values(i).some(v=>String(v).toLowerCase().includes(filters.t.toLowerCase()))));},[planData,planSortConfig,filters,safePct]);
   const fData=useMemo(()=>{let d=data.slice().filter(Boolean);if(sortConfig.key)d.sort((a,b)=>sortFn(a,b,sortConfig));return d.filter(i=>(!filters.g||String(i.group||'').includes(filters.g))&&(!filters.n||String(i.name||'').toLowerCase().includes(filters.n.toLowerCase()))&&(!filters.t||Object.values(i).some(v=>String(v).toLowerCase().includes(filters.t.toLowerCase()))));},[data,sortConfig,filters,avgDisc]);
   const uGrp=useMemo(()=>Array.from(new Set((tab==='plan'?planData:data).filter(Boolean).map(p=>p.group).filter(Boolean))).sort(),[planData,data,tab]);
   const allNames=useMemo(()=>Array.from(new Set([...(settings.products||[]).filter(Boolean).map(p=>p.name),...planData.filter(Boolean).map(p=>p.name),...data.filter(Boolean).map(p=>p.name)].filter(Boolean))).slice(0,150),[planData,data,settings.products]);
+  const filteredDriveFiles=useMemo(()=>driveFiles.filter(f=>!fileFilterText||[f.fileName,f.savedBy,f.docNo,f.note,f.timestamp].some(v=>String(v||'').toLowerCase().includes(fileFilterText.toLowerCase()))),[driveFiles,fileFilterText]);
 
   if(view==='login')return(
     <div className="flex justify-center items-center h-screen bg-slate-100">
@@ -623,12 +783,12 @@ function App(){
         </div>
         <p className="text-center text-violet-800 font-bold bg-purple-50 px-3 py-1.5 rounded-lg border border-purple-200 mb-3 w-full text-xs">{VERSION}</p>
         <div className="w-full mb-4 flex items-center justify-between bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200 text-[11px]">
-          <span className="font-bold text-emerald-800">{cloudPing.status==='online'?'🟢 Multi-User Server พร้อมใช้งาน ('+cloudPing.latency+'ms)':'⚪ พร้อมเชื่อมต่อ Google Sheets'}</span>
+          <span className="font-bold text-emerald-800">{cloudPing.status==='online'?'🟢 Multi-User Server พร้อมใช้งาน ('+cloudPing.latency+'ms)':'⚪ พร้อมเชื่อมต่อ Google Sheets & Drive'}</span>
           <button type="button" onClick={()=>testCloudPing(false)} className="text-blue-700 font-bold hover:underline">ทดสอบ Ping</button>
         </div>
         <div className="w-full flex flex-col gap-3.5">
           <div className="relative">
-            <input type={showPwd?"text":"password"} value={pwd} onChange={e=>setPwd(e.target.value)} className="w-full border-2 border-gray-200 p-3 rounded-xl text-lg text-center tracking-widest outline-none focus:border-[#002060]" placeholder="รหัสผ่าน (Admin / User)"/>
+            <input type={showPwd?"text":"password"} value={pwd} onChange={e=>setPwd(e.target.value)} className="w-full border-2 border-gray-200 p-3 rounded-xl text-lg text-center tracking-widest outline-none focus:border-[#002060]" placeholder="รหัสผ่าน (Admin: pass1111 / ทีมงาน)"/>
             <button type="button" onClick={()=>setShowPwd(!showPwd)} className="absolute right-4 top-3 text-lg text-gray-400">{showPwd?"🙈":"👁️"}</button>
           </div>
           {err&&<div className="text-red-600 font-bold text-center bg-red-50 p-2 rounded-lg text-xs">{err}</div>}
@@ -641,11 +801,13 @@ function App(){
 
   return(
     <div className={"main-container "+(isMax?"maximized":"")}>
+      {loadedFileMeta&&(<div className="bg-gradient-to-r from-sky-800 to-blue-900 text-white px-4 py-1.5 rounded-lg mb-1.5 flex justify-between items-center text-xs shrink-0 shadow"><div className="flex items-center gap-2 flex-wrap"><span className="bg-emerald-400 text-slate-900 font-black px-2 py-0.5 rounded text-[11px]">📁 ไฟล์ที่เปิดอยู่</span><span><b>{loadedFileMeta.fileName}</b> (สร้าง/บันทึกโดย: {loadedFileMeta.savedBy} | {loadedFileMeta.timestamp})</span>{!isPass1111&&<span className="bg-amber-300 text-slate-900 px-2 py-0.5 rounded font-bold text-[11px]">🛡️ แก้ไขแล้วกด Save File จะรันรุ่นถัดไปอัตโนมัติ (ไม่ทับไฟล์เดิม)</span>}</div><div className="flex gap-2"><button onClick={()=>{fetchPurchaseFilesList(true);setModals(m=>Object.assign({},m,{saveFiles:true}));}} className="bg-emerald-500 text-white font-bold px-2.5 py-0.5 rounded">💾 Save File / เปลี่ยนรุ่น</button><button onClick={()=>setLoadedFileMeta(null)} className="bg-white/20 text-white font-bold px-2.5 py-0.5 rounded">เริ่มไฟล์ใหม่</button></div></div>)}
       {simMode.active&&(<div className="bg-gradient-to-r from-purple-700 to-indigo-700 text-white px-4 py-1.5 rounded-lg mb-1.5 flex justify-between items-center text-xs shrink-0 shadow"><div className="flex items-center gap-2"><span className="bg-amber-400 text-slate-900 font-black px-2 py-0.5 rounded text-[11px]">🧪 SIMULATION MODE</span><span>กำลังจำลองการคิดจาก: <b>{simMode.sourceName}</b> (ล็อกการบันทึกทับงานหลัก)</span></div><div className="flex gap-2"><button onClick={()=>{setModals(m=>Object.assign({},m,{versions:true}));fetchCloudVersions();}} className="bg-white text-purple-900 font-bold px-2.5 py-0.5 rounded">📌 บันทึกเป็น Version จำลอง</button><button onClick={()=>pullFromGoogleSheets('smart',true)} className="bg-red-500 text-white font-bold px-2.5 py-0.5 rounded">✖ ออกจากโหมดจำลอง</button></div></div>)}
       {(!isMax&&showHead)&&(<div className="flex flex-wrap justify-between items-center mb-2 bg-white px-4 py-2 rounded-xl shadow-sm border shrink-0 gap-2">
-        <div className="flex items-center gap-3"><img src={DEFAULT_LOGO_DATA_URI} className="app-logo border-r pr-3"/><div><div className="flex items-center gap-2"><h2 className="text-base m-0 text-[#002060] font-bold">Purchase Planning & BEP</h2><span className="bg-violet-100 text-violet-900 border border-violet-300 text-[10px] px-2 py-0.5 rounded font-black">{VERSION_SHORT}</span><span className={"text-[10px] px-2 py-0.5 rounded font-black "+(role==='admin'?"bg-amber-100 text-amber-900":"bg-sky-100 text-sky-900")}>{role==='admin'?"👑 ADMIN":"👤 USER"}</span></div><div className="flex items-center gap-2 mt-0.5 flex-wrap"><span className="text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded font-bold border">📄 {docNo} (ปีฐาน {fiscalYear})</span><button onClick={()=>{const n=docSeq+1;setDocSeq(n);setDocNo(generateDocNo(n));}} className="text-[10px] bg-slate-100 px-2 py-0.5 rounded font-bold border">+ ออกเลขใหม่</button><button onClick={()=>testCloudPing(false)} className="text-[10px] bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded font-bold border">{cloudPing.status==='online'?'🟢 Ping: '+cloudPing.latency+'ms':'☁️ ทดสอบ Ping'}</button><button onClick={()=>{setHealthReport({status:'OK',checks:[{name:"Multi-User Server",detail:cloudPing.msg,ok:true},{name:"ข้อมูลปัจจุบัน",detail:"แผนผลิต "+planData.length+" | จัดซื้อ "+data.length+" | Supplier "+(settings.suppliers?settings.suppliers.length:0)+" รายการ",ok:true},{name:"รายงานผู้บริหาร 15 ช่อง",detail:"TH Sarabun + 3 บทวิเคราะห์ พร้อมใช้งาน",ok:true}]});setModals(m=>Object.assign({},m,{health:true}));}} className="text-[10px] bg-teal-50 text-teal-800 px-2 py-0.5 rounded font-bold border border-teal-300">🛡️ ตรวจระบบ</button></div></div></div>
+        <div className="flex items-center gap-3"><img src={DEFAULT_LOGO_DATA_URI} className="app-logo border-r pr-3"/><div><div className="flex items-center gap-2"><h2 className="text-base m-0 text-[#002060] font-bold">Purchase Planning & BEP</h2><span className="bg-violet-100 text-violet-900 border border-violet-300 text-[10px] px-2 py-0.5 rounded font-black">{VERSION_SHORT}</span><span className={"text-[10px] px-2 py-0.5 rounded font-black "+(isPass1111?"bg-amber-100 text-amber-900":"bg-sky-100 text-sky-900")}>{isPass1111?"👑 ADMIN (pass1111)":"👤 TEAM ("+passCodeUsed+")"}</span></div><div className="flex items-center gap-2 mt-0.5 flex-wrap"><span className="text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded font-bold border">📄 {docNo} (ปีฐาน {fiscalYear})</span><button onClick={()=>{const n=docSeq+1;setDocSeq(n);setDocNo(generateDocNo(n));setLoadedFileMeta(null);}} className="text-[10px] bg-slate-100 px-2 py-0.5 rounded font-bold border">+ ออกเลขใหม่</button><button onClick={()=>testCloudPing(false)} className="text-[10px] bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded font-bold border">{cloudPing.status==='online'?'🟢 Ping: '+cloudPing.latency+'ms':'☁️ ทดสอบ Ping'}</button><button onClick={()=>{setHealthReport({status:'OK',checks:[{name:"Multi-User Server & Drive",detail:cloudPing.msg+" | เชื่อมต่อโฟลเดอร์ Google Drive พร้อมใช้งาน",ok:true},{name:"ข้อมูลปัจจุบัน",detail:"แผนผลิต "+planData.length+" | จัดซื้อ "+data.length+" | Supplier "+(settings.suppliers?settings.suppliers.length:0)+" รายการ",ok:true},{name:"ไฟล์จัดซื้อบน Drive",detail:"พบไฟล์จัดซื้อทั้งหมด "+driveFiles.length+" รุ่น (รองรับการรัน .v1.x อัตโนมัติ)",ok:true}]});setModals(m=>Object.assign({},m,{health:true}));}} className="text-[10px] bg-teal-50 text-teal-800 px-2 py-0.5 rounded font-bold border border-teal-300">🛡️ ตรวจระบบ</button></div></div></div>
         <div className="flex flex-wrap gap-1.5">
-          <button onClick={()=>{setModals(m=>Object.assign({},m,{versions:true}));fetchCloudVersions();}} className="btn bg-purple-700 text-white">📌 Version / จำลองการคิด</button>
+          <button onClick={()=>{fetchPurchaseFilesList(true);setModals(m=>Object.assign({},m,{saveFiles:true}));}} className="btn bg-sky-700 text-white shadow-sm">💾 Save File / เปิดไฟล์ ({driveFiles.length})</button>
+          <button onClick={()=>{setModals(m=>Object.assign({},m,{versions:true}));fetchCloudVersions();}} className="btn bg-purple-700 text-white">📌 Version จำลอง</button>
           <button onClick={()=>setModals(m=>Object.assign({},m,{cloud:true}))} className="btn bg-emerald-600 text-white">☁️ Google Sheets Cloud</button>
           <button onClick={()=>setModals(m=>Object.assign({},m,{suppCard:true}))} className="btn bg-amber-500 text-white">📋 การ์ด Supplier ({settings.suppliers?settings.suppliers.length:0})</button>
           <button onClick={()=>{setSetMenu(1);setModals(m=>Object.assign({},m,{set:true}));}} className="btn btn-outline">📦 ฐานสินค้า ({settings.products?settings.products.length:0})</button>
@@ -684,12 +846,12 @@ function App(){
           {dashExp&&(<div className="grid grid-cols-4 gap-2 mb-2 shrink-0"><div className="bg-blue-50 p-1.5 rounded border text-center"><div className="text-[11px] text-gray-500 font-bold">มูลค่าราคาปกรวม</div><div className="text-base font-black text-[#002060]">{formatNum(dTots.tc,0)} ฿</div></div><div className="bg-emerald-50 p-1.5 rounded border text-center"><div className="text-[11px] text-emerald-800 font-bold">รวมจำนวนสั่งผลิต</div><div className="text-base font-black text-emerald-700">{formatNum(dTots.q,0)} เล่ม</div></div><div className="bg-amber-50 p-1.5 rounded border-2 border-amber-400 text-center"><div className="text-[11px] text-amber-900 font-bold">รวมเงินลงทุนผลิต (ต้นทุน)</div><div className="text-base font-black text-red-600">{formatNum(dTots.c,0)} ฿</div></div><div className="bg-indigo-50 p-1.5 rounded border text-center"><div className="text-[11px] text-indigo-800 font-bold">จุดคุ้มทุนรวม (ส่วนลด {avgDisc}%)</div><div className="text-base font-black text-indigo-700">{formatNum(dTots.bepSum,0)} เล่ม</div></div></div>)}
           {showTools&&(<div className="flex flex-wrap justify-between items-center bg-slate-50 p-2 rounded-lg border mb-2 shrink-0 gap-2 text-xs">
             <div className="flex items-center gap-2 flex-wrap"><span className="font-bold text-[#002060]">เลขเอกสาร:</span><input value={docNo} onChange={e=>setDocNo(e.target.value)} className="border rounded px-2 py-1 font-bold w-28"/><span className="font-bold text-slate-600">ปีฐาน:</span><input value={fiscalYear} onChange={e=>setFiscalYear(e.target.value)} className="border rounded px-2 py-1 font-bold w-16 text-center"/><span className="font-bold text-emerald-800">% ส่วนลดการค้า:</span><input type="number" value={avgDisc} onChange={e=>{const d=parseNum(e.target.value);setAvgDisc(d);setData(prev=>prev.map(r=>calculateValues(Object.assign({},r,{discount:d}),d)));}} className="w-16 border border-emerald-400 p-1 rounded text-center font-bold text-emerald-700 input-no-spinner"/></div>
-            <div className="flex gap-1.5 flex-wrap"><button onClick={autoAssignBestSupplier} className="btn bg-amber-600 text-white py-1">🏭 เลือก Supplier ต่ำสุดอัตโนมัติ</button><button onClick={()=>setData(data.concat([calculateValues({id:Date.now(),group:"ทั่วไป",productCode:"",name:"",price:0,produceQty:1000,cost:0,printer:"",suppRef:"",creditTerm:"",remark:"",discount:avgDisc},avgDisc)]))} className="btn btn-outline py-1">+ เพิ่มรายการ</button><button onClick={()=>setTab('bep')} className="btn bg-emerald-600 text-white py-1">📊 วิเคราะห์ BEP ➔</button><button onClick={()=>handleExportExcel('pur')} className="btn btn-blue py-1">📥 Excel</button><button onClick={()=>openReportPreview('pur')} className="btn btn-green py-1">📄 พรีวิวรายงานผู้บริหาร (15 ช่อง)</button></div>
+            <div className="flex gap-1.5 flex-wrap"><button onClick={()=>{fetchPurchaseFilesList(true);setModals(m=>Object.assign({},m,{saveFiles:true}));}} className="btn bg-sky-700 text-white py-1">💾 Save File ({previewNextSaveFileName})</button><button onClick={autoAssignBestSupplier} className="btn bg-amber-600 text-white py-1">🏭 เลือก Supplier ต่ำสุดอัตโนมัติ</button><button onClick={()=>setData(data.concat([calculateValues({id:Date.now(),group:"ทั่วไป",productCode:"",name:"",price:0,produceQty:1000,cost:0,printer:"",suppRef:"",creditTerm:"",remark:"",discount:avgDisc},avgDisc)]))} className="btn btn-outline py-1">+ เพิ่มรายการ</button><button onClick={()=>setTab('bep')} className="btn bg-emerald-600 text-white py-1">📊 วิเคราะห์ BEP ➔</button><button onClick={()=>handleExportExcel('pur')} className="btn btn-blue py-1">📥 Excel</button><button onClick={()=>openReportPreview('pur')} className="btn btn-green py-1">📄 พรีวิวรายงานผู้บริหาร (15 ช่อง)</button></div>
           </div>)}
         </React.Fragment>)}
         {tab==='bep'&&!isMax&&(<React.Fragment>
           {bepDashExp&&(<div className="grid grid-cols-5 gap-2 mb-2 shrink-0"><div className="bg-amber-50 p-1.5 rounded border text-center"><div className="text-[11px] font-bold">ต้นทุนการผลิตรวม</div><div className="text-base font-black text-red-600">{formatNum(dTots.c,0)} ฿</div></div><div className="bg-blue-50 p-1.5 rounded border text-center"><div className="text-[11px] font-bold">รายรับสุทธิคาดการณ์</div><div className="text-base font-black text-[#002060]">{formatNum(dTots.netRevSum,0)} ฿</div></div><div className="bg-emerald-50 p-1.5 rounded border-2 border-emerald-500 text-center"><div className="text-[11px] font-bold">จุดคุ้มทุนรวม (BEP)</div><div className="text-base font-black text-emerald-700">{formatNum(dTots.bepSum,0)} เล่ม</div></div><div className="bg-purple-50 p-1.5 rounded border text-center"><div className="text-[11px] font-bold">สัดส่วน BEP ต่อยอดผลิต</div><div className="text-base font-black text-purple-700">{dTots.q>0?((dTots.bepSum/dTots.q)*100).toFixed(1):"0.0"}%</div></div><div className="bg-teal-50 p-1.5 rounded border text-center"><div className="text-[11px] font-bold">กำไรสุทธิจริง (เมื่อขายหมด)</div><div className="text-base font-black text-teal-700">{formatNum(dTots.profitSum,0)} ฿</div></div></div>)}
-          {showTools&&(<div className="flex justify-between items-center bg-emerald-50 p-2 rounded-lg border border-emerald-200 mb-2 shrink-0 text-xs"><div className="flex items-center gap-2"><span className="font-bold text-emerald-900">🎯 % ส่วนลดการค้าเฉลี่ย:</span><input type="number" value={avgDisc} onChange={e=>{const d=parseNum(e.target.value);setAvgDisc(d);setData(prev=>prev.map(r=>calculateValues(Object.assign({},r,{discount:d}),d)));}} className="w-20 border-2 border-emerald-500 p-1 rounded text-center font-black text-emerald-700 input-no-spinner"/></div><div className="flex gap-2"><button onClick={()=>handleExportExcel('bep')} className="btn btn-blue py-1">📥 ส่งออก Excel</button><button onClick={()=>openReportPreview('bep')} className="btn btn-green py-1">📄 พรีวิวรายงานผู้บริหาร (15 ช่อง)</button></div></div>)}
+          {showTools&&(<div className="flex justify-between items-center bg-emerald-50 p-2 rounded-lg border border-emerald-200 mb-2 shrink-0 text-xs"><div className="flex items-center gap-2"><span className="font-bold text-emerald-900">🎯 % ส่วนลดการค้าเฉลี่ย:</span><input type="number" value={avgDisc} onChange={e=>{const d=parseNum(e.target.value);setAvgDisc(d);setData(prev=>prev.map(r=>calculateValues(Object.assign({},r,{discount:d}),d)));}} className="w-20 border-2 border-emerald-500 p-1 rounded text-center font-black text-emerald-700 input-no-spinner"/></div><div className="flex gap-2"><button onClick={()=>{fetchPurchaseFilesList(true);setModals(m=>Object.assign({},m,{saveFiles:true}));}} className="btn bg-sky-700 text-white py-1">💾 Save File</button><button onClick={()=>handleExportExcel('bep')} className="btn btn-blue py-1">📥 ส่งออก Excel</button><button onClick={()=>openReportPreview('bep')} className="btn btn-green py-1">📄 พรีวิวรายงานผู้บริหาร (15 ช่อง)</button></div></div>)}
         </React.Fragment>)}
 
         <div className="flex gap-2 items-center bg-slate-100 p-1.5 mb-2 rounded-lg border shrink-0 flex-wrap text-xs">
@@ -713,6 +875,89 @@ function App(){
           <datalist id="credit-list"><option value="30 วัน"/><option value="45 วัน"/><option value="60 วัน"/></datalist>
         </div>
       </div>
+
+      {modals.saveFiles&&(<div className="modal-overlay py-6"><div className="bg-white w-[980px] max-w-[96vw] max-h-[90vh] rounded-2xl flex flex-col border-t-[6px] border-sky-700 shadow-2xl overflow-hidden">
+        <div className="bg-slate-900 text-white p-4 flex justify-between items-center shrink-0">
+          <div>
+            <h3 className="m-0 font-bold text-lg text-sky-300">💾 บันทึกและเปิดไฟล์จัดซื้อบน Google Drive (แยก Version อัตโนมัติ)</h3>
+            <div className="text-xs text-slate-300">รูปแบบชื่อไฟล์: <b>purchase.DD-MM-YYYY-NO.v1.0</b> (User อื่นที่ไม่ใช่ pass1111 แก้ไขแล้วกด Save จะรัน .v1.1, .v1.2 ... โดยไม่ทับไฟล์เดิม)</div>
+          </div>
+          <button onClick={()=>setModals(m=>Object.assign({},m,{saveFiles:false}))} className="text-gray-300 hover:text-red-400 font-bold text-2xl">✖</button>
+        </div>
+        <div className="p-5 flex-1 overflow-y-auto space-y-4 bg-slate-50">
+          <div className="bg-white p-4 rounded-xl border-2 border-sky-200 shadow-sm space-y-3">
+            <div className="flex flex-wrap justify-between items-center gap-2">
+              <div className="font-bold text-sm text-[#002060]">📤 บันทึกชุดข้อมูลปัจจุบันเป็นไฟล์ขึ้น Google Drive:</div>
+              <a href={DRIVE_FOLDER_URL} target="_blank" rel="noreferrer" className="btn btn-outline py-1 text-xs">📂 เปิดโฟลเดอร์ Google Drive</a>
+            </div>
+            <div className="p-2.5 rounded-lg bg-sky-50 border border-sky-200 flex flex-wrap justify-between items-center gap-2 text-xs">
+              <div><span className="text-slate-600">ชื่อไฟล์ที่จะบันทึกอัตโนมัติ:</span> <b className="text-sky-900 text-sm font-mono">{previewNextSaveFileName}.json</b></div>
+              <div>{isPass1111?<span className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded font-bold">👑 สิทธิ์ Admin (pass1111)</span>:<span className="bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded font-bold">🛡️ โหมดทีมงาน: สร้างรุ่นย่อยใหม่โดยไม่ทับไฟล์คนแรก</span>}</div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
+              <div className="md:col-span-3">
+                <label className="text-[11px] font-bold text-slate-600">ชื่อผู้บันทึก / ผู้แก้ไข:</label>
+                <input value={saveFileForm.savedBy} onChange={e=>setSaveFileForm(Object.assign({},saveFileForm,{savedBy:e.target.value}))} placeholder="ระบุชื่อผู้ทำรายการ..." className="input-box mt-0.5 font-bold"/>
+              </div>
+              <div className="md:col-span-6">
+                <label className="text-[11px] font-bold text-slate-600">หมายเหตุการแก้ไข / รายละเอียดรุ่นนี้:</label>
+                <input value={saveFileForm.note} onChange={e=>setSaveFileForm(Object.assign({},saveFileForm,{note:e.target.value}))} placeholder="เช่น ปรับยอดสั่งพิมพ์ Voice Up / อัปเดตราคาโรงพิมพ์..." className="input-box mt-0.5"/>
+              </div>
+              <div className="md:col-span-3">
+                <button onClick={handleSavePurchaseFileToDrive} className="btn bg-sky-700 hover:bg-sky-800 text-white w-full py-2 text-xs">💾 Save File ขึ้น Drive</button>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
+            <div className="bg-slate-100 px-4 py-2.5 border-b flex flex-wrap justify-between items-center gap-2">
+              <span className="font-bold text-xs text-[#002060]">📚 ทะเบียนไฟล์จัดซื้อที่บันทึกไว้ ({filteredDriveFiles.length} ไฟล์)</span>
+              <div className="flex items-center gap-2">
+                <input placeholder="ค้นหาชื่อไฟล์ / ผู้บันทึก / หมายเหตุ..." value={fileFilterText} onChange={e=>setFileFilterText(e.target.value)} className="input-box w-64 py-1 text-xs"/>
+                <button onClick={()=>fetchPurchaseFilesList(false)} className="btn btn-outline py-1 text-xs">🔄 รีเฟรชรายการ</button>
+              </div>
+            </div>
+            <div className="max-h-80 overflow-y-auto">
+              <table className="w-full text-xs" style={{whiteSpace:'normal'}}>
+                <thead className="bg-gray-50 border-b">
+                  <tr>
+                    <th className="p-2 text-left">ชื่อไฟล์ (Version)</th>
+                    <th className="p-2 text-left">ผู้บันทึก / สิทธิ์</th>
+                    <th className="p-2 text-left">วัน-เวลา / หมายเหตุ</th>
+                    <th className="p-2 text-center w-72">เปิดใช้งาน / รายงานผู้บริหาร</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredDriveFiles.length===0?<tr><td colSpan="4" className="text-center py-8 text-gray-400 font-bold">ยังไม่มีไฟล์ที่บันทึกใน Google Drive (กดปุ่ม Save File ด้านบนเพื่อเริ่มบันทึก)</td></tr>:filteredDriveFiles.map((f,idx)=>(
+                    <tr key={f.fileName+"_"+idx} className={"border-b hover:bg-sky-50/40 "+(loadedFileMeta&&loadedFileMeta.fileName===f.fileName?"bg-sky-50":"")}>
+                      <td className="p-2">
+                        <div className="font-bold text-[#002060] font-mono">{f.fileName}</div>
+                        <div className="text-[10px] text-slate-500">เอกสาร: {f.docNo||'-'} {f.parentFile&&f.parentFile!=='-'?`• ต่อยอดจาก: ${f.parentFile}`:'• ไฟล์ต้นฉบับ'}</div>
+                      </td>
+                      <td className="p-2">
+                        <div className="font-bold">{f.savedBy}</div>
+                        <span className={"text-[10px] px-1.5 py-0.5 rounded font-bold "+(String(f.versionTag)==='v1.0'?"bg-amber-100 text-amber-900":"bg-emerald-100 text-emerald-800")}>{f.versionTag}</span>
+                      </td>
+                      <td className="p-2 text-[11px]">
+                        <div className="text-slate-600">{f.timestamp}</div>
+                        {f.note&&<div className="text-slate-800 font-medium mt-0.5">{f.note}</div>}
+                      </td>
+                      <td className="p-2 text-center">
+                        <div className="flex flex-wrap justify-center gap-1">
+                          <button onClick={()=>handleOpenPurchaseFile(f,false)} className="btn btn-blue py-1 px-2 text-[11px]">📂 เปิดแก้ไข/ทำต่อ</button>
+                          <button onClick={()=>handleOpenPurchaseFile(f,true)} className="btn btn-green py-1 px-2 text-[11px]">📊 รายงานผู้บริหาร</button>
+                          {f.driveUrl&&<a href={f.driveUrl} target="_blank" rel="noreferrer" className="btn btn-outline py-1 px-2 text-[11px]">🔗 Drive</a>}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div className="p-3 border-t bg-white flex justify-end"><button onClick={()=>setModals(m=>Object.assign({},m,{saveFiles:false}))} className="btn btn-blue px-6 py-2">ปิดหน้าต่าง</button></div>
+      </div></div>)}
 
       {modals.versions&&(<div className="modal-overlay py-6"><div className="bg-white w-[940px] max-w-[96vw] max-h-[90vh] rounded-2xl flex flex-col border-t-[6px] border-purple-700 shadow-2xl overflow-hidden"><div className="bg-slate-900 text-white p-4 flex justify-between items-center shrink-0"><div><h3 className="m-0 font-bold text-lg text-purple-300">📌 ทะเบียนประวัติ Version การวิเคราะห์ & โหมดจำลองการคิด</h3><div className="text-xs text-slate-300">จัดเก็บผลการวิเคราะห์แยกตาม Version และปีงบประมาณ บน Google Sheets (Analysis_Versions)</div></div><button onClick={()=>setModals(m=>Object.assign({},m,{versions:false}))} className="text-gray-300 hover:text-red-400 font-bold text-2xl">✖</button></div><div className="p-5 flex-1 overflow-y-auto space-y-4 bg-slate-50"><div className="bg-white p-4 rounded-xl border-2 border-purple-200 shadow-sm"><div className="font-bold text-sm text-[#002060] mb-2">💾 บันทึกชุดข้อมูลปัจจุบันเป็น Version ใหม่ขึ้น Google Sheets:</div><div className="grid grid-cols-12 gap-2.5 items-end"><div className="col-span-2"><label className="text-[11px] font-bold">ปี พ.ศ.:</label><input value={newVerForm.year} onChange={e=>setNewVerForm(Object.assign({},newVerForm,{year:e.target.value}))} className="input-box mt-0.5 font-bold text-center"/></div><div className="col-span-5"><label className="text-[11px] font-bold">ชื่อ Version:</label><input placeholder="เช่น 2569-V1 หรือ 2569-FINAL" value={newVerForm.name} onChange={e=>setNewVerForm(Object.assign({},newVerForm,{name:e.target.value}))} className="input-box mt-0.5 font-bold"/></div><div className="col-span-3"><label className="text-[11px] font-bold">สถานะ:</label><select value={simMode.active?"SIMULATION":newVerForm.lockType} onChange={e=>setNewVerForm(Object.assign({},newVerForm,{lockType:e.target.value}))} className="input-box mt-0.5 font-bold"><option value="DRAFT">📝 ร่างวิเคราะห์ (Draft)</option><option value="LOCKED">📌 แผนอนุมัติจริง (Locked)</option><option value="SIMULATION">🧪 จำลองการคิด (Simulation)</option></select></div><div className="col-span-2"><button onClick={saveAnalysisVersionToCloud} className="btn bg-purple-700 text-white w-full py-2">บันทึก Version</button></div></div></div><div className="bg-white rounded-xl border shadow-sm overflow-hidden"><div className="bg-slate-100 px-4 py-2 border-b flex justify-between items-center"><span className="font-bold text-xs text-[#002060]">📚 รายการ Version บน Cloud ({cloudVersions.length})</span><button onClick={fetchCloudVersions} className="text-xs text-blue-700 font-bold">🔄 รีเฟรช</button></div><div className="max-h-72 overflow-y-auto"><table className="w-full text-xs" style={{whiteSpace:'normal'}}><thead className="bg-gray-50 border-b"><tr><th className="p-2 text-center w-16">ปีฐาน</th><th className="p-2 text-left">ชื่อ Version / สถานะ</th><th className="p-2 text-left">เลขเอกสาร / ผู้บันทึก</th><th className="p-2 text-right">งบลงทุนรวม</th><th className="p-2 text-center w-72">นำไปใช้งานต่อ</th></tr></thead><tbody>{cloudVersions.length===0?<tr><td colSpan="5" className="text-center py-8 text-gray-400 font-bold">ยังไม่มี Version ที่บันทึกไว้</td></tr>:cloudVersions.map(v=>(<tr key={v.versionId} className="border-b hover:bg-purple-50/40"><td className="p-2 text-center font-black text-[#002060]">{v.fiscalYear}</td><td className="p-2"><div className="font-bold">{v.versionName}</div><div className="text-[10px] text-gray-500">{v.lockType} • {v.timestamp}</div></td><td className="p-2 text-[11px]"><div className="font-bold text-emerald-700">{v.docNo}</div><div>โดย: {v.savedBy}</div></td><td className="p-2 text-right font-bold text-red-600">{formatNum(v.totalCost,0)} ฿</td><td className="p-2 text-center"><div className="flex flex-wrap justify-center gap-1"><button onClick={()=>loadVersionFromCloud(v,'simulate')} className="btn bg-purple-600 text-white py-1 px-2 text-[11px]">🧪 จำลองการคิด</button><button onClick={()=>loadVersionFromCloud(v,'next_year_baseline')} className="btn bg-amber-500 text-white py-1 px-2 text-[11px]">📅 ยกยอดไปปีหน้า</button><button onClick={()=>{if(window.confirm("โหลด Version นี้?"))loadVersionFromCloud(v,'restore');}} className="btn btn-outline py-1 px-2 text-[11px]">📂 เปิดดู</button></div></td></tr>))}</tbody></table></div></div></div><div className="p-3 border-t bg-white flex justify-end"><button onClick={()=>setModals(m=>Object.assign({},m,{versions:false}))} className="btn btn-blue px-6 py-2">ปิดหน้าต่าง</button></div></div></div>)}
 
@@ -749,11 +994,12 @@ function App(){
             <div id="a4-pdf-source" dangerouslySetInnerHTML={{__html:getDocxHTML(getReportOpts(previewMode||tab))}}></div>
             <div className="mt-4 p-3 bg-amber-50 border border-amber-300 rounded-xl"><div className="font-bold text-xs text-amber-900 mb-1">✍️ พิมพ์หรือแก้ไข "ความเห็นเพิ่มเติม / เงื่อนไขประกอบการขออนุมัติ" (แสดงในส่วนที่ 5 ของรายงาน):</div><textarea rows="3" value={execComment} onChange={e=>setExecComment(e.target.value)} className="w-full p-2 border border-amber-400 rounded-lg text-sm bg-white"></textarea></div>
             <div className="mt-3 pt-3 border-t flex justify-end gap-2 flex-wrap bg-slate-50 p-3 rounded-xl">
+              <button onClick={()=>{fetchPurchaseFilesList(true);setModals(m=>Object.assign({},m,{saveFiles:true}));}} className="btn bg-sky-700 text-white">💾 Save File ขึ้น Drive</button>
               <button onClick={()=>{setModals(m=>Object.assign({},m,{versions:true}));fetchCloudVersions();}} className="btn bg-purple-700 text-white">📌 บันทึกเป็น Version การวิเคราะห์</button>
               <button onClick={handleCopyGDocs} className="btn bg-sky-600 text-white">📋 คัดลอกวาง Google Docs</button>
               <button onClick={()=>handlePrintPDF(previewMode||tab)} className="btn bg-red-600 text-white">🖨️ พิมพ์ / บันทึก PDF</button>
               <button onClick={()=>handleDirectPDF(previewMode||tab)} className="btn bg-amber-600 text-white">📕 โหลดไฟล์ .PDF</button>
-              <button onClick={()=>{const a=document.createElement('a');a.href='data:application/vnd.ms-word;charset=utf-8,'+encodeURIComponent(getDocxHTML(getReportOpts(previewMode||tab)));a.download=docNo.replace(':','_')+'_Executive_Report_'+docOrient+'.doc';a.click();}} className="btn btn-blue">📥 โหลด Word (.Doc)</button>
+              <button onClick={()=>{const a=document.createElement('a');a.href='data:application/vnd.ms-word;charset=utf-8,'+encodeURIComponent(getDocxHTML(getReportOpts(previewMode||tab)));a.download=(loadedFileMeta?loadedFileMeta.fileName:docNo.replace(':','_'))+'_Executive_Report_'+docOrient+'.doc';a.click();}} className="btn btn-blue">📥 โหลด Word (.Doc)</button>
             </div>
           </div>
         </div>
