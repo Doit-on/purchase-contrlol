@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ระบบวิเคราะห์จัดซื้อและวางแผนผลิต - Version 2.29</title>
+<title>Purchase Planning & BEP — V2.29</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
@@ -47,12 +47,12 @@ body{background:#f1f5f9;font-family:'Inter','Sarabun',sans-serif;margin:0;paddin
 <script type="text/babel">
 const {useState,useEffect,useMemo,Component}=React;
 const VERSION_SHORT="V2.29";
-const VERSION="Version 2.29 (Drive Save File .v1.x + Full Supplier + 15-Col TH Sarabun Report)";
+const VERSION="Version 2.29 (Safe Drive Save .v1.x + Full Supplier + 15-Col TH Sarabun Report)";
 const CURRENT_DATE=new Date().toLocaleDateString('th-TH',{year:'numeric',month:'long',day:'numeric'});
 const DEFAULT_GAS_URL="https://script.google.com/macros/s/AKfycbzsn-az6Z9BbYaYRi40K-UhYK6znciva8chJX-3lJ4KjzMvEqpSrOtwRxSi__bkoCOucQ/exec";
 const DEFAULT_SHEET_URL="https://docs.google.com/spreadsheets/d/1FE5BRObnJ-HPHkyEszs4fZxeSOsXEb7YvlUKW9mLg9Y/edit?gid=810971632#gid=810971632";
-const DRIVE_FOLDER_URL="https://drive.google.com/drive/u/0/folders/1s_01i-0yNgWxMAUIrWW-Zbpy7tLMW9KF";
-const TARGET_FOLDER_ID="1s_01i-0yNgWxMAUIrWW-Zbpy7tLMW9KF";
+const DRIVE_FOLDER_ID="1s_01i-0yNgWxMAUIrWW-Zbpy7tLMW9KF";
+const DRIVE_FOLDER_URL="https://drive.google.com/drive/u/0/folders/"+DRIVE_FOLDER_ID;
 
 const extractSheetId=u=>{const m=String(u||"").match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);return m?m[1]:String(u||"").trim();};
 const fetchSheetViaGviz=(u,sheetName)=>new Promise((resolve,reject)=>{
@@ -79,7 +79,12 @@ const DEFAULT_LOGO_DATA_URI=(()=>{
   }catch(e){return "";}
 })();
 
-const safeStorage={get:k=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):null;}catch(e){return null;}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}},remove:k=>{try{localStorage.removeItem(k);}catch(e){}},clearAll:()=>{try{localStorage.clear();}catch(e){}}};
+const safeStorage={
+  get:k=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):null;}catch(e){return null;}},
+  set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}},
+  remove:k=>{try{localStorage.removeItem(k);}catch(e){}},
+  clearAll:()=>{try{localStorage.clear();}catch(e){}}
+};
 const generateDocNo=s=>"Pur:69"+String(new Date().getMonth()+1).padStart(2,'0')+"-"+String(s||1).padStart(3,'0');
 const formatNum=(n,dec)=>{if(n===null||n===undefined||n==='')return"0";const c=String(n).replace(/,/g,'');if(isNaN(Number(c)))return"0";const d=dec!==undefined?dec:2;return Number(c).toLocaleString('en-US',{minimumFractionDigits:dec!==undefined?d:0,maximumFractionDigits:d});};
 const parseNum=s=>{if(s===null||s===undefined||s==='')return 0;if(typeof s==='number')return isNaN(s)?0:s;const m=String(s).replace(/,/g,'').match(/-?\d+(\.\d+)?/);return m?Number(m[0]):0;};
@@ -309,7 +314,7 @@ function App(){
     return `${activeBasePrefix}.${nextTag}`;
   },[driveFiles,activeBasePrefix,isPass1111,loadedFileMeta]);
 
-  const sendAuditLog=(act,st,note,uRole)=>{const u=gasUrl||DEFAULT_GAS_URL;if(!u)return;fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'log',folderId:TARGET_FOLDER_ID,savedBy:uRole||role||'User',logAction:act,status:st,userAgent:navigator.userAgent,note:note||VERSION})}).catch(()=>{});};
+  const sendAuditLog=(act,st,note,uRole)=>{const u=gasUrl||DEFAULT_GAS_URL;if(!u)return;fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'log',folderId:DRIVE_FOLDER_ID,savedBy:uRole||role||'User',logAction:act,status:st,userAgent:navigator.userAgent,note:note||VERSION})}).catch(()=>{});};
   const testCloudPing=silent=>{
     const u=gasUrl||DEFAULT_GAS_URL;
     const t0=Date.now();setCloudPing(p=>Object.assign({},p,{status:'checking',msg:'กำลังเชื่อมต่อ...'}));
@@ -339,7 +344,7 @@ function App(){
   const fetchPurchaseFilesList=silent=>{
     const u=gasUrl||DEFAULT_GAS_URL;
     if(!silent){setLoadText("กำลังโหลดรายการไฟล์จัดซื้อจาก Google Drive...");setIsLoading(true);}
-    fetch(u+"?action=list_purchase_files&folderId="+encodeURIComponent(TARGET_FOLDER_ID)+"&_="+Date.now(),{method:'GET',redirect:'follow'}).then(r=>r.json()).then(res=>{
+    fetch(u+"?action=list_purchase_files&folderId="+encodeURIComponent(DRIVE_FOLDER_ID)+"&_="+Date.now(),{method:'GET',redirect:'follow'}).then(r=>r.json()).then(res=>{
       if(!silent)setIsLoading(false);
       if(res&&Array.isArray(res.files)){
         setDriveFiles(res.files);
@@ -351,7 +356,7 @@ function App(){
         const mapped=(gRes.rows||[]).map(r=>{
           const c=r._rawCells||[];
           if(!c[0]||String(c[0])==='File_Name')return null;
-          return{fileName:String(c[0]),basePrefix:String(c[1]||''),versionTag:String(c[2]||''),docNo:String(c[3]||''),savedBy:String(c[4]||''),isAdminPass1111:String(c[5]||''),parentFile:String(c[6]||'-'),timestamp:String(c[7]||''),driveUrl:String(c[8]||''),note:String(c[9]||'')};
+          return{fileName:String(c[0]),basePrefix:String(c[1]||''),versionTag:String(c[2]||''),docNo:String(c[3]||''),savedBy:String(c[4]||''),isAdminPass1111:String(c[5]||''),parentFile:String(c[6]||'-'),timestamp:String(c[7]||''),driveUrl:String(c[8]||''),note:String(c[10]||c[9]||'')};
         }).filter(Boolean).reverse();
         setDriveFiles(mapped);
       }).catch(()=>{});
@@ -359,7 +364,7 @@ function App(){
   };
 
   const handleSavePurchaseFileToDrive=()=>{
-    if(!planData.length&&!data.length)return alert("⚠️ ยังไม่มีข้อมูลในตารางสำหรับบันทึกเป็นไฟล์");
+    if(!planData.length&&!data.length)return alert("⚠️ ยังไม่มีข้อมูลในตารางสำหรับบันทึกเป็นไฟล์ (ปกป้องข้อมูลเดิมไม่ให้เขียนทับด้วยไฟล์ว่าง)");
     const u=gasUrl||DEFAULT_GAS_URL;
     const actorName=String(saveFileForm.savedBy||'').trim()||(isPass1111?'Admin (pass1111)':('User ('+(passCodeUsed||'Team')+')'));
     const nextTag=computeNextVersionTag(driveFiles,activeBasePrefix,isPass1111,Boolean(loadedFileMeta));
@@ -373,7 +378,7 @@ function App(){
       headers:{'Content-Type':'text/plain;charset=utf-8'},
       body:JSON.stringify({
         action:"save_purchase_file",
-        folderId:TARGET_FOLDER_ID,
+        folderId:DRIVE_FOLDER_ID,
         docNo,
         basePrefix:activeBasePrefix,
         parentFileName:loadedFileMeta?loadedFileMeta.fileName:"",
@@ -432,7 +437,7 @@ function App(){
   const handleOpenPurchaseFile=(fileItem,openReportDirect)=>{
     const u=gasUrl||DEFAULT_GAS_URL;
     setLoadText(`กำลังเปิดไฟล์ ${fileItem.fileName}...`);setIsLoading(true);
-    fetch(u+"?action=get_purchase_file&fileName="+encodeURIComponent(fileItem.fileName)+"&folderId="+encodeURIComponent(TARGET_FOLDER_ID)+"&_="+Date.now(),{method:'GET',redirect:'follow'})
+    fetch(u+"?action=get_purchase_file&fileName="+encodeURIComponent(fileItem.fileName)+"&folderId="+encodeURIComponent(DRIVE_FOLDER_ID)+"&_="+Date.now(),{method:'GET',redirect:'follow'})
       .then(r=>r.json())
       .then(res=>{
         setIsLoading(false);
@@ -531,7 +536,7 @@ function App(){
     const u=gasUrl||DEFAULT_GAS_URL;
     setLoadText("กำลังบันทึกข้อมูลขึ้น Google Sheets...");setIsLoading(true);
     const actor=isPass1111?'Admin (pass1111)':('User ('+(passCodeUsed||'Team')+')'),nowStr=new Date().toLocaleString('th-TH');
-    fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:"backup",folderId:TARGET_FOLDER_ID,timestamp:nowStr,version:VERSION,savedBy:actor,docNo,planData,data,settings,filesUploaded,snapshot:JSON.stringify({data,planData,settings,filesUploaded,docNo,avgDisc,fiscalYear,execComment})})}).then(()=>{
+    fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:"backup",folderId:DRIVE_FOLDER_ID,timestamp:nowStr,version:VERSION,savedBy:actor,docNo,planData,data,settings,filesUploaded,snapshot:JSON.stringify({data,planData,settings,filesUploaded,docNo,avgDisc,fiscalYear,execComment})})}).then(()=>{
       setIsLoading(false);
       setCloudPing(p=>Object.assign({},p,{latestBy:actor,latestTime:nowStr}));
       sendAuditLog(isLogout?"ออกจากระบบ (พร้อมบันทึก Cloud)":"บันทึกอัปเดตงานหลักขึ้น Cloud","SUCCESS","By "+actor);
@@ -838,7 +843,7 @@ function App(){
 
   return(
     <div className={"main-container "+(isMax?"maximized":"")}>
-      {loadedFileMeta&&(<div className="bg-gradient-to-r from-sky-800 to-blue-900 text-white px-4 py-1.5 rounded-lg mb-1.5 flex justify-between items-center text-xs shrink-0 shadow"><div className="flex items-center gap-2 flex-wrap"><span className="bg-emerald-400 text-slate-900 font-black px-2 py-0.5 rounded text-[11px]">📁 ไฟล์ที่เปิดอยู่</span><span><b>{loadedFileMeta.fileName}</b> (สร้าง/บันทึกโดย: {loadedFileMeta.savedBy} | {loadedFileMeta.timestamp})</span>{!isPass1111&&<span className="bg-amber-300 text-slate-900 px-2 py-0.5 rounded font-bold text-[11px]">🛡️ แก้ไขแล้วกด Save File จะรันรุ่นถัดไปอัตโนมัติ (ไม่ทับไฟล์เดิม)</span>}</div><div className="flex gap-2"><button onClick={()=>{fetchPurchaseFilesList(true);setModals(m=>Object.assign({},m,{saveFiles:true}));}} className="bg-emerald-500 text-white font-bold px-2.5 py-0.5 rounded">💾 Save File / เปิดไฟล์</button><button onClick={()=>setLoadedFileMeta(null)} className="bg-white/20 text-white font-bold px-2 py-0.5 rounded">เริ่มไฟล์ใหม่</button></div></div>)}
+      {loadedFileMeta&&(<div className="bg-gradient-to-r from-sky-800 to-blue-900 text-white px-4 py-1.5 rounded-lg mb-1.5 flex justify-between items-center text-xs shrink-0 shadow"><div className="flex items-center gap-2 flex-wrap"><span className="bg-emerald-400 text-slate-900 font-black px-2 py-0.5 rounded text-[11px]">📁 ไฟล์ที่เปิดอยู่</span><span><b>{loadedFileMeta.fileName}</b> (สร้าง/บันทึกโดย: {loadedFileMeta.savedBy} | {loadedFileMeta.timestamp})</span>{!isPass1111&&<span className="bg-amber-300 text-slate-900 px-2 py-0.5 rounded font-bold text-[11px]">🛡️ แก้ไขแล้วกด Save File จะรันรุ่นถัดไปอัตโนมัติ (ไม่ทับไฟล์เดิม)</span>}</div><div className="flex gap-2"><button onClick={()=>{fetchPurchaseFilesList(true);setModals(m=>Object.assign({},m,{saveFiles:true}));}} className="bg-emerald-500 text-white font-bold px-2.5 py-0.5 rounded">💾 Save File / เปิดไฟล์</button><button onClick={()=>setLoadedFileMeta(null)} className="bg-white/20 text-white font-bold px-2.5 py-0.5 rounded">เริ่มไฟล์ใหม่</button></div></div>)}
       {simMode.active&&(<div className="bg-gradient-to-r from-purple-700 to-indigo-700 text-white px-4 py-1.5 rounded-lg mb-1.5 flex justify-between items-center text-xs shrink-0 shadow"><div className="flex items-center gap-2"><span className="bg-amber-400 text-slate-900 font-black px-2 py-0.5 rounded text-[11px]">🧪 SIMULATION MODE</span><span>กำลังจำลองการคิดจาก: <b>{simMode.sourceName}</b> (ล็อกการบันทึกทับงานหลัก)</span></div><div className="flex gap-2"><button onClick={()=>{setModals(m=>Object.assign({},m,{versions:true}));fetchCloudVersions();}} className="bg-white text-purple-900 font-bold px-2.5 py-0.5 rounded">📌 บันทึกเป็น Version จำลอง</button><button onClick={()=>pullFromGoogleSheets('smart',true)} className="bg-red-500 text-white font-bold px-2.5 py-0.5 rounded">✖ ออกจากโหมดจำลอง</button></div></div>)}
       {(!isMax&&showHead)&&(<div className="flex flex-wrap justify-between items-center mb-2 bg-white px-4 py-2 rounded-xl shadow-sm border shrink-0 gap-2">
         <div className="flex items-center gap-3"><img src={DEFAULT_LOGO_DATA_URI} className="app-logo border-r pr-3"/><div><div className="flex items-center gap-2"><h2 className="text-base m-0 text-[#002060] font-bold">Purchase Planning & BEP</h2><span className="bg-violet-100 text-violet-900 border border-violet-300 text-[10px] px-2 py-0.5 rounded font-black">{VERSION_SHORT}</span><span className={"text-[10px] px-2 py-0.5 rounded font-black "+(isPass1111?"bg-amber-100 text-amber-900":"bg-sky-100 text-sky-900")}>{isPass1111?"👑 ADMIN (pass1111)":"👤 TEAM ("+passCodeUsed+")"}</span></div><div className="flex items-center gap-2 mt-0.5 flex-wrap"><span className="text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded font-bold border">📄 {docNo} (ปีฐาน {fiscalYear})</span><button onClick={()=>{const n=docSeq+1;setDocSeq(n);setDocNo(generateDocNo(n));setLoadedFileMeta(null);}} className="text-[10px] bg-slate-100 px-2 py-0.5 rounded font-bold border">+ ออกเลขใหม่</button><button onClick={()=>testCloudPing(false)} className="text-[10px] bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded font-bold border">{cloudPing.status==='online'?'🟢 Ping: '+cloudPing.latency+'ms':'☁️ ทดสอบ Ping'}</button><button onClick={()=>{setHealthReport({status:'OK',checks:[{name:"Multi-User Server & Drive",detail:cloudPing.msg+" | เชื่อมต่อโฟลเดอร์ Google Drive ปลายทางพร้อมใช้งาน",ok:true},{name:"ข้อมูลปัจจุบัน",detail:"แผนผลิต "+planData.length+" | จัดซื้อ "+data.length+" | Supplier "+(settings.suppliers?settings.suppliers.length:0)+" รายการ",ok:true},{name:"ไฟล์จัดซื้อบน Drive",detail:"พบไฟล์จัดซื้อทั้งหมด "+driveFiles.length+" รุ่น (รองรับการรัน .v1.x อัตโนมัติ)",ok:true}]});setModals(m=>Object.assign({},m,{health:true}));}} className="text-[10px] bg-teal-50 text-teal-800 px-2 py-0.5 rounded font-bold border border-teal-300">🛡️ ตรวจระบบ</button></div></div></div>

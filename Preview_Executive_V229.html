@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>ตัวอย่างรายงานผู้บริหาร V2.29 (ตัดกำไรเป้าหมายซ้ำซ้อน + ตารางไม่ล้นช่อง)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --doc-font-size: 14pt;
+            --table-font-size: 13pt;
+            --cell-pad: 3.5px 4px;
+        }
+        body {
+            margin: 0;
+            padding: 84px 16px 50px 16px;
+            background: #cbd5e1;
+            font-family: 'TH Sarabun New', 'TH Sarabun PSK', 'Sarabun', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .toolbar {
+            position: fixed;
+            top: 10px;
+            background: #0f172a;
+            color: #fff;
+            padding: 9px 16px;
+            border-radius: 12px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+            z-index: 100;
+            font-family: 'Sarabun', sans-serif;
+            font-size: 12px;
+            flex-wrap: wrap;
+            max-width: 96vw;
+            border: 1px solid #334155;
+        }
+        .toolbar button, .toolbar select, .toolbar input[type="number"] {
+            border: none;
+            padding: 5px 10px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-family: 'Sarabun', sans-serif;
+            font-size: 12px;
+        }
+        .toolbar button { cursor: pointer; }
+        .toolbar input[type="number"] { width: 50px; text-align: center; background: #fff; color: #002060; }
+        .btn-mode { background: #334155; color: #e2e8f0; }
+        .btn-mode.active { background: #059669; color: #fff; }
+        .btn-pdf { background: #dc2626; color: #fff; }
+        .btn-doc { background: #1d4ed8; color: #fff; }
+        .btn-gdoc { background: #0284c7; color: #fff; }
+
+        .a4-sheet {
+            background: #fff;
+            color: #000;
+            box-sizing: border-box;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+            font-family: 'TH Sarabun New', 'TH Sarabun PSK', 'Sarabun', sans-serif !important;
+            font-size: var(--doc-font-size);
+            line-height: 1.35;
+            overflow: hidden;
+        }
+        .a4-sheet.landscape {
+            width: 297mm;
+            min-height: 210mm;
+            padding: 11mm 11mm 14mm 11mm;
+        }
+        .a4-sheet.portrait {
+            width: 210mm;
+            min-height: 297mm;
+            padding: 10mm 8mm 12mm 8mm;
+        }
+        .a4-sheet * {
+            font-family: 'TH Sarabun New', 'TH Sarabun PSK', 'Sarabun', sans-serif !important;
+        }
+
+        /* บังคับไม่ให้ข้อความหรือตัวเลขล้นออกนอกกรอบเซลล์ 100% */
+        table.rpt-table {
+            width: 100%;
+            max-width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            margin: 6px 0 10px 0;
+            border: 1px solid #000;
+        }
+        table.rpt-table th, table.rpt-table td {
+            border: 1px solid #000;
+            padding: var(--cell-pad);
+            font-size: var(--table-font-size);
+            line-height: 1.22;
+            vertical-align: top;
+            box-sizing: border-box;
+            overflow: hidden;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            font-variant-numeric: tabular-nums;
+        }
+        table.rpt-table th {
+            background: #f1f5f9;
+            font-weight: 700;
+            text-align: center;
+            vertical-align: middle;
+        }
+        td.c { text-align: center; }
+        td.r { text-align: right; }
+        td.wrap { text-align: left; }
+
+        .txt-green { color: #047857 !important; font-weight: 700; }
+        .txt-red { color: #dc2626 !important; font-weight: 700; }
+        .txt-navy { color: #002060 !important; font-weight: 700; }
+
+        .section-box { margin-top: 12px; page-break-inside: avoid; }
+        .section-title {
+            font-size: 14.5pt;
+            font-weight: 700;
+            color: #002060;
+            border-bottom: 1.5px solid #002060;
+            padding-bottom: 2px;
+            margin-bottom: 5px;
+        }
+        .editable-field {
+            background: #fffbeb;
+            border: 1px dashed #d97706;
+            padding: 6px 10px;
+            min-height: 42px;
+            outline: none;
+        }
+        .editable-cell { background: #fffbeb; outline: none; }
+        .assumption-banner {
+            background: #f8fafc;
+            border: 1px solid #475569;
+            padding: 5px 9px;
+            font-size: 13pt;
+            margin: 6px 0;
+        }
+
+        @media print {
+            body { background: #fff; padding: 0; }
+            .toolbar { display: none !important; }
+            .a4-sheet { box-shadow: none; width: 100% !important; padding: 0 !important; }
+            .editable-field { background: transparent !important; border: 1px solid #000 !important; }
+            .editable-cell { background: transparent !important; }
+            tr { page-break-inside: avoid; }
+            thead { display: table-header-group; }
+        }
+    </style>
+    <style id="dynamic-page-style">
+        @page { size: A4 landscape; margin: 10mm; }
+    </style>
+</head>
+<body>
+
+    <div class="toolbar">
+        <button id="btn-land" class="btn-mode active" onclick="setOrientation('landscape')">📐 A4 แนวนอน (ฟอนต์ 13.5pt)</button>
+        <button id="btn-port" class="btn-mode" onclick="setOrientation('portrait')">📄 A4 แนวตั้ง (ปรับสเกลพอดีช่อง)</button>
+
+        <span>ฟอนต์ตาราง:</span>
+        <select id="font-sel" onchange="setFontSize(this.value)" style="background:#1e293b;color:#fff;">
+            <option value="11pt">11 pt (สำหรับแนวตั้ง)</option>
+            <option value="12.5pt">12.5 pt</option>
+            <option value="13.5pt" selected>13.5 pt (มาตรฐานแนวนอน)</option>
+            <option value="14pt">14 pt</option>
+        </select>
+
+        <span style="background:#1e293b;padding:4px 8px;border-radius:8px;">
+            % ส่วนลดการค้าเฉลี่ย: <input type="number" id="inp-disc" value="30" onchange="renderAll()" />%
+        </span>
+
+        <label style="display:flex;align-items:center;gap:4px;background:#1e293b;padding:4px 8px;border-radius:8px;cursor:pointer;">
+            <input type="checkbox" id="chk-color" checked onchange="renderAll()" />
+            <span>สี เกิน/(ขาด) เทียบเป้า:</span>
+            <input type="number" id="inp-thresh" value="50" onchange="renderAll()" />%
+        </label>
+
+        <button class="btn-pdf" onclick="window.print()">🖨️ พิมพ์ / PDF</button>
+        <button class="btn-doc" onclick="exportWord()">📥 Word (.doc)</button>
+        <button class="btn-gdoc" onclick="copyForGoogleDocs()">📋 คัดลอกวาง Google Docs</button>
+    </div>
+
+    <div id="doc-sheet" class="a4-sheet landscape">
+        <!-- ส่วนหัวเอกสาร -->
+        <table style="width:100%; border:none; margin-bottom:4px;">
+            <tr>
+                <td style="width:20%; border:none; vertical-align:middle;">
+                    <img id="twp-logo" alt="Logo" style="width:58px; height:auto; display:block;" />
+                </td>
+                <td style="width:60%; border:none; text-align:center; vertical-align:middle;">
+                    <div style="font-size:20pt; font-weight:bold;">บันทึกภายใน</div>
+                    <div style="font-size:14pt; font-weight:bold; color:#002060;">รายงานขออนุมัติการผลิต วิเคราะห์จุดคุ้มทุน (BEP) และแผนงบประมาณต่อเนื่อง</div>
+                </td>
+                <td style="width:20%; border:none; text-align:right; vertical-align:top; font-size:13.5pt;">
+                    <b>เลขที่เอกสาร:</b> Pur:6911-001<br>
+                    <b>ปีฐานอ้างอิง:</b> 2569
+                </td>
+            </tr>
+        </table>
+
+        <table style="width:100%; border:none; margin-bottom:4px; font-size:14pt;">
+            <tr>
+                <td style="border:none; width:58%;"><b>ส่วนงาน:</b> ส่วนงานเลขานุการและจัดซื้อ</td>
+                <td style="border:none; width:42%; text-align:right;"><b>วันที่:</b> 27 พฤศจิกายน 2569</td>
+            </tr>
+            <tr>
+                <td style="border:none;"><b>เรียน:</b> กรรมการผู้จัดการ &nbsp;&nbsp;&nbsp; <b>ผ่าน:</b> ผู้จัดการทั่วไป</td>
+                <td style="border:none; text-align:right;" id="header-assumptions"></td>
+            </tr>
+        </table>
+
+        <div style="border-top:1.5px solid #000; margin-bottom:6px;"></div>
+
+        <div style="font-weight:bold; font-size:14pt; color:#002060; margin-bottom:2px;">1. ตารางสรุปรายการขออนุมัติผลิต เปรียบเทียบคลังยกมา เป้าขาย และจุดคุ้มทุน (BEP)</div>
+        <table class="rpt-table" id="main-15-table"></table>
+
+        <div class="assumption-banner" id="assumption-note"></div>
+
+        <!-- AI ส่วนที่ 1: รายกลุ่มชุดหนังสือ -->
+        <div class="section-box">
+            <div class="section-title">2. บทวิเคราะห์ AI (ส่วนที่ 1): สัดส่วนจำนวนผลิต + สินค้าคงคลังยกมา เทียบเป้าหมายการขาย แยกตามกลุ่มชุดหนังสือ (Series)</div>
+            <table class="rpt-table" id="ai-series-table"></table>
+            <div id="ai-series-summary" style="font-size:13.5pt;"></div>
+        </div>
+
+        <!-- AI ส่วนที่ 2: BEP + คงเหลือปีหน้า (สมมติฐานขาย 100%) + งบผลิตปีถัดไป -->
+        <div class="section-box">
+            <div class="section-title">3. บทวิเคราะห์ AI (ส่วนที่ 2): ความสามารถผ่านจุด BEP และการพยากรณ์สินค้าคงเหลือ / งบประมาณผลิตปีถัดไป (สมมติฐานขายได้ 100% ตามเป้า)</div>
+            <table class="rpt-table" id="ai-nextyear-table"></table>
+            <div id="ai-nextyear-summary" style="font-size:13.5pt;"></div>
+        </div>
+
+        <!-- AI ส่วนที่ 3: กำไรจริงหลังหักส่วนลดการค้า & การรักษาเพดานต้นทุน Supplier -->
+        <div class="section-box">
+            <div class="section-title">4. บทวิเคราะห์ AI (ส่วนที่ 3): กำไรสุทธิจริงต่อหน่วย (ราคาขายหักส่วนลดการค้าเทียบต้นทุน) และเพดานต้นทุน Supplier แนะนำ</div>
+            <table class="rpt-table" id="ai-cost-margin-table"></table>
+            <div id="ai-cost-summary" style="font-size:13.5pt;"></div>
+        </div>
+
+        <!-- ส่วนความเห็นเพิ่มเติมของ User -->
+        <div class="section-box">
+            <div class="section-title">5. ความเห็นเพิ่มเติม / เงื่อนไขประกอบการขออนุมัติ (คลิกแก้ไขข้อความได้ก่อนพิมพ์หรือส่งออก)</div>
+            <div class="editable-field" contenteditable="true" style="font-size:14pt;">
+                1. เห็นควรอนุมัติจัดพิมพ์ตามจำนวนและผู้จัดพิมพ์ (Supplier) ที่เสนอ โดยจัดเก็บต้นทุนและจำนวนพิมพ์รอบนี้เป็นฐานอ้างอิงประจำปี 2569<br>
+                2. รายการที่มีสัดส่วนจุดคุ้มทุน (BEP) สูงเกิน 40% ของยอดพิมพ์ ให้ฝ่ายจัดซื้อเจรจาต่อรองราคาต้นทุนกับ Supplier ในรอบการพิมพ์ถัดไป
+            </div>
+        </div>
+
+        <table style="width:100%; border:none; margin-top:22px; text-align:center; font-size:14pt; page-break-inside:avoid;">
+            <tr>
+                <td style="border:none; width:33%;">
+                    <div style="margin-bottom:26px;">(ลงชื่อ)..................................................</div>
+                    <div><b>ผู้จัดทำ / วิเคราะห์แผน</b> (ส่วนงานจัดซื้อ)</div>
+                </td>
+                <td style="border:none; width:33%;">
+                    <div style="margin-bottom:26px;">(ลงชื่อ)..................................................</div>
+                    <div><b>ผู้ตรวจสอบ / นำเสนอ</b> (ผู้จัดการทั่วไป)</div>
+                </td>
+                <td style="border:none; width:34%;">
+                    <div style="margin-bottom:26px;">(ลงชื่อ)..................................................</div>
+                    <div><b>ผู้อนุมัติ</b> (กรรมการผู้จัดการ)</div>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <script>
+        var mockItems = [
+            { code: '05001500G', series: 'ชุดดรุณศึกษา', name: 'ดรุณศึกษา ป.1', price: 48, printQty: 10000, cost: 13.50, stock: 9154, target: 12251, supplier: 'โรงพิมพ์ B', credit: '30 วัน', ref: 'เรท 10,000 เล่ม', remark: 'สำรองเปิดเทอม 1' },
+            { code: '05001900F', series: 'ชุดดรุณศึกษา', name: 'ดรุณศึกษา ปฐมวัย', price: 40, printQty: 20000, cost: 10.50, stock: 15107, target: 19647, supplier: 'โรงพิมพ์ A', credit: '60 วัน', ref: 'เรท 20,000 เล่ม', remark: 'สินค้าหมุนเวียนเร็ว' },
+            { code: '06128002C', series: 'ชุด New World', name: 'New World Student Book 1', price: 120, printQty: 25000, cost: 22.00, stock: 2500, target: 26000, supplier: 'โรงพิมพ์ C', credit: '30 วัน', ref: 'เรท 20,000 เล่ม', remark: 'พิมพ์เสริมให้ครบเป้า' },
+            { code: '06128202C', series: 'ชุด New World', name: 'New World Student Book 3', price: 124, printQty: 35000, cost: 36.50, stock: 1463, target: 36500, supplier: 'โรงพิมพ์ A', credit: '45 วัน', ref: 'เรท 25,000 เล่ม', remark: 'กระดาษปรับราคาขึ้น' },
+            { code: '06050000F', series: 'ชุด Exploring R&W', name: 'Exploring Reading & Writing 1', price: 105, printQty: 6000, cost: 24.50, stock: 1500, target: 3500, supplier: 'โรงพิมพ์ A', credit: '60 วัน', ref: 'ขั้นต่ำ 6,000 เล่ม', remark: 'พิมพ์ตามเกณฑ์ขั้นต่ำ' }
+        ];
+
+        var currentOrient = 'landscape';
+
+        function fmt(n, dec) {
+            var d = dec !== undefined ? dec : 0;
+            return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+        }
+
+        (function initLogo() {
+            var c = document.createElement('canvas');
+            c.width = 220; c.height = 200;
+            var ctx = c.getContext('2d');
+            function circle(x, y, ch) {
+                ctx.beginPath(); ctx.arc(x, y, 46, 0, Math.PI * 2);
+                ctx.strokeStyle = '#3730a3'; ctx.lineWidth = 6; ctx.stroke();
+                ctx.fillStyle = '#3730a3'; ctx.font = 'bold 44px Sarabun, sans-serif';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(ch, x, y + 2);
+            }
+            circle(110, 62, 'ท'); circle(72, 130, 'ว'); circle(148, 130, 'พ');
+            document.getElementById('twp-logo').src = c.toDataURL('image/png');
+        })();
+
+        function renderAll() {
+            var useColor = document.getElementById('chk-color').checked;
+            var threshPct = Number(document.getElementById('inp-thresh').value) || 50;
+            var discPct = Number(document.getElementById('inp-disc').value) || 30;
+
+            document.getElementById('header-assumptions').innerHTML =
+                '<b>เกณฑ์คำนวณรายรับสุทธิ:</b> ราคาปก หักส่วนลดการค้าเฉลี่ย ' + discPct + '%';
+
+            document.getElementById('assumption-note').innerHTML =
+                '<b>📌 สูตรและสมมติฐานอ้างอิง:</b> รายรับสุทธิต่อเล่ม = ราคาปก หักส่วนลดการค้า ' + discPct + '% | จุดคุ้มทุน (BEP) = มูลค่าต้นทุนรวม &divide; รายรับสุทธิต่อเล่ม | คอลัมน์ เกิน/(ขาด): <span class="txt-green">สีเขียว = มีสต๊อกเกินเป้าตั้งแต่ ' + threshPct + '% ขึ้นไป</span>, <span class="txt-red">สีแดง = ต่ำกว่า ' + threshPct + '% ของเป้าขาย</span>';
+
+            var sumPrint = 0, sumTotCost = 0, sumBep = 0, sumStock = 0, sumAvail = 0, sumTarget = 0, sumDiff = 0, sumProfit = 0;
+            var seriesMap = {};
+
+            var mainRows = mockItems.map(function(it, i) {
+                var totCost = it.printQty * it.cost;
+                var costPctCover = it.price > 0 ? (it.cost / it.price) * 100 : 0;
+                var netSell = it.price * (1 - discPct / 100);
+                var bep = netSell > 0 ? Math.ceil(totCost / netSell) : 0;
+                var avail = it.printQty + it.stock;
+                var diff = avail - it.target;
+                var diffPct = it.target > 0 ? (diff / it.target) * 100 : 0;
+
+                sumPrint += it.printQty;
+                sumTotCost += totCost;
+                sumBep += bep;
+                sumStock += it.stock;
+                sumAvail += avail;
+                sumTarget += it.target;
+                sumDiff += diff;
+                sumProfit += (it.printQty * netSell) - totCost;
+
+                if (!seriesMap[it.series]) {
+                    seriesMap[it.series] = { count: 0, print: 0, stock: 0, avail: 0, target: 0, cost: 0 };
+                }
+                seriesMap[it.series].count += 1;
+                seriesMap[it.series].print += it.printQty;
+                seriesMap[it.series].stock += it.stock;
+                seriesMap[it.series].avail += avail;
+                seriesMap[it.series].target += it.target;
+                seriesMap[it.series].cost += totCost;
+
+                var diffCls = useColor ? (diffPct >= threshPct ? 'txt-green' : 'txt-red') : '';
+                var sign = diff > 0 ? '+' : '';
+
+                return '<tr>' +
+                    '<td class="c">' + (i + 1) + '</td>' +
+                    '<td class="wrap">' + it.code + '</td>' +
+                    '<td class="wrap"><b>' + it.name + '</b></td>' +
+                    '<td class="r">' + fmt(it.price) + '</td>' +
+                    '<td class="r"><b>' + fmt(it.printQty) + '</b></td>' +
+                    '<td class="r">' + fmt(it.cost, 2) + '</td>' +
+                    '<td class="r"><b>' + fmt(totCost) + '</b></td>' +
+                    '<td class="c">' + fmt(costPctCover, 1) + '%</td>' +
+                    '<td class="r txt-navy">' + fmt(bep) + '</td>' +
+                    '<td class="r">' + fmt(it.stock) + '</td>' +
+                    '<td class="r"><b>' + fmt(avail) + '</b></td>' +
+                    '<td class="r">' + fmt(it.target) + '</td>' +
+                    '<td class="r ' + diffCls + '">' + sign + fmt(diff) + '<br>(' + sign + fmt(diffPct, 1) + '%)</td>' +
+                    '<td class="wrap">' + it.supplier + '<br>(' + it.credit + ')</td>' +
+                    '<td class="wrap editable-cell" contenteditable="true">' + it.remark + ' [' + it.ref + ']</td>' +
+                '</tr>';
+            }).join('');
+
+            var totalDiffPct = sumTarget > 0 ? (sumDiff / sumTarget) * 100 : 0;
+            var totalDiffCls = useColor ? (totalDiffPct >= threshPct ? 'txt-green' : 'txt-red') : '';
+            var totalSign = sumDiff > 0 ? '+' : '';
+
+            // สัดส่วนคอลัมน์คำนวณละเอียดรวม 100.0% ไม่ล้นช่อง
+            document.getElementById('main-15-table').innerHTML =
+                '<colgroup>' +
+                    '<col style="width:2.8%;">' +  // 1. ที่
+                    '<col style="width:7.0%;">' +  // 2. รหัส
+                    '<col style="width:15.2%;">' + // 3. รายการสินค้า
+                    '<col style="width:3.8%;">' +  // 4. ปก
+                    '<col style="width:6.0%;">' +  // 5. ยอดพิมพ์
+                    '<col style="width:4.8%;">' +  // 6. ทุน/เล่ม
+                    '<col style="width:8.0%;">' +  // 7. รวมทุน
+                    '<col style="width:4.4%;">' +  // 8. %ปก
+                    '<col style="width:5.5%;">' +  // 9. BEP
+                    '<col style="width:5.8%;">' +  // 10. คลังยกมา
+                    '<col style="width:6.5%;">' +  // 11. พิมพ์+คลัง
+                    '<col style="width:5.8%;">' +  // 12. เป้าขาย
+                    '<col style="width:7.2%;">' +  // 13. เกิน/(ขาด)
+                    '<col style="width:6.7%;">' +  // 14. Supplier
+                    '<col style="width:10.5%;">' + // 15. หมายเหตุ
+                '</colgroup>' +
+                '<thead><tr>' +
+                    '<th>ที่</th><th>รหัส</th><th>รายการสินค้า</th><th>ปก</th><th>ยอดพิมพ์</th><th>ทุน/เล่ม</th><th>รวมทุน(บ.)</th>' +
+                    '<th>%ปก</th><th>BEP</th><th>คลังยกมา</th><th>พิมพ์+คลัง</th><th>เป้าขาย</th><th>เกิน/(ขาด)</th><th>Supplier</th><th>หมายเหตุ</th>' +
+                '</tr></thead>' +
+                '<tbody>' + mainRows +
+                '<tr style="background:#f1f5f9;font-weight:bold;">' +
+                    '<td colspan="4" class="r">รวมทั้งสิ้น (' + mockItems.length + ' รายการ)</td>' +
+                    '<td class="r">' + fmt(sumPrint) + '</td><td></td>' +
+                    '<td class="r">' + fmt(sumTotCost) + '</td><td></td>' +
+                    '<td class="r txt-navy">' + fmt(sumBep) + '</td>' +
+                    '<td class="r">' + fmt(sumStock) + '</td>' +
+                    '<td class="r">' + fmt(sumAvail) + '</td>' +
+                    '<td class="r">' + fmt(sumTarget) + '</td>' +
+                    '<td class="r ' + totalDiffCls + '">' + totalSign + fmt(sumDiff) + '<br>(' + totalSign + fmt(totalDiffPct, 1) + '%)</td>' +
+                    '<td colspan="2"></td>' +
+                '</tr></tbody>';
+
+            // ตาราง AI ส่วนที่ 1: รายกลุ่ม Series
+            var seriesRows = Object.keys(seriesMap).map(function(sName, idx) {
+                var g = seriesMap[sName];
+                var gDiff = g.avail - g.target;
+                var gDiffPct = g.target > 0 ? (gDiff / g.target) * 100 : 0;
+                var gCls = useColor ? (gDiffPct >= threshPct ? 'txt-green' : 'txt-red') : '';
+                var gSign = gDiff > 0 ? '+' : '';
+                var desc = gDiffPct >= threshPct
+                    ? 'สต๊อกเกินเป้า ' + fmt(gDiffPct, 1) + '% รองรับการขายขยายผลได้ต่อเนื่อง'
+                    : 'ผลิตพอดีเป้าหมายการขาย สำรองส่วนเกิน ' + fmt(gDiffPct, 1) + '%';
+
+                return '<tr>' +
+                    '<td class="c">' + (idx + 1) + '</td>' +
+                    '<td class="wrap"><b>' + sName + '</b> (' + g.count + ' ปก)</td>' +
+                    '<td class="r">' + fmt(g.print) + '</td>' +
+                    '<td class="r">' + fmt(g.stock) + '</td>' +
+                    '<td class="r"><b>' + fmt(g.avail) + '</b></td>' +
+                    '<td class="r">' + fmt(g.target) + '</td>' +
+                    '<td class="r ' + gCls + '">' + gSign + fmt(gDiff) + ' (' + gSign + fmt(gDiffPct, 1) + '%)</td>' +
+                    '<td class="r">' + fmt(g.cost) + '</td>' +
+                    '<td class="wrap">' + desc + '</td>' +
+                '</tr>';
+            }).join('');
+
+            document.getElementById('ai-series-table').innerHTML =
+                '<colgroup><col style="width:4%;"><col style="width:17%;"><col style="width:9%;"><col style="width:9%;"><col style="width:10%;"><col style="width:9%;"><col style="width:13%;"><col style="width:10%;"><col style="width:19%;"></colgroup>' +
+                '<thead><tr><th>ที่</th><th>กลุ่มชุดหนังสือ (Series)</th><th>ยอดพิมพ์</th><th>คลังยกมา</th><th>รวมมีสินค้า</th><th>เป้าขายรวม</th><th>เกิน/(ขาด) เทียบเป้า</th><th>งบผลิต(บ.)</th><th>บทวิเคราะห์รายกลุ่ม</th></tr></thead>' +
+                '<tbody>' + seriesRows + '</tbody>';
+
+            document.getElementById('ai-series-summary').innerHTML =
+                '<b>สรุปภาพรวมรายกลุ่ม:</b> จำนวนพร้อมจำหน่ายรวม <b>' + fmt(sumAvail) + ' เล่ม</b> เทียบเป้าขายรวม <b>' + fmt(sumTarget) + ' เล่ม</b> คงเหลือสุทธิ <b>' + totalSign + fmt(sumDiff) + ' เล่ม</b> คาดการณ์กำไรขั้นต้นรวมเมื่อจำหน่ายครบยอดสั่งพิมพ์อยู่ที่ <b>' + fmt(sumProfit) + ' บาท</b>';
+
+            // ตาราง AI ส่วนที่ 2: BEP & พยากรณ์ปีถัดไป (สมมติฐานขาย 100%)
+            var sumEndStock = 0, sumNextPrint = 0, sumNextBudget = 0, noPrintCount = 0;
+            var nextRows = mockItems.map(function(it, i) {
+                var totCost = it.printQty * it.cost;
+                var netSell = it.price * (1 - discPct / 100);
+                var bep = netSell > 0 ? Math.ceil(totCost / netSell) : 0;
+                var bepPctPrint = it.printQty > 0 ? (bep / it.printQty) * 100 : 0;
+                var bepDesc = bepPctPrint <= 40
+                    ? '<span class="txt-green">ผ่านง่าย (' + fmt(bepPctPrint, 1) + '% ของยอดพิมพ์)</span>'
+                    : '<span class="txt-red">เฝ้าระวัง (' + fmt(bepPctPrint, 1) + '% ของยอดพิมพ์)</span>';
+
+                var endStock = Math.max(0, (it.printQty + it.stock) - it.target);
+                var nextNeed = Math.max(0, it.target - endStock);
+                var nextBudget = nextNeed * it.cost;
+
+                if (nextNeed === 0) noPrintCount++;
+                sumEndStock += endStock;
+                sumNextPrint += nextNeed;
+                sumNextBudget += nextBudget;
+
+                return '<tr>' +
+                    '<td class="c">' + (i + 1) + '</td>' +
+                    '<td class="wrap"><b>' + it.name + '</b></td>' +
+                    '<td class="r txt-navy">' + fmt(bep) + '</td>' +
+                    '<td class="wrap">' + bepDesc + '</td>' +
+                    '<td class="r">' + fmt(it.target) + '</td>' +
+                    '<td class="r"><b>' + fmt(endStock) + '</b></td>' +
+                    '<td class="wrap">' + (nextNeed === 0 ? '<span class="txt-green">ไม่ต้องพิมพ์เพิ่มปีหน้า</span>' : 'เตรียมพิมพ์เพิ่ม ' + fmt(nextNeed) + ' เล่ม') + '</td>' +
+                    '<td class="r"><b>' + fmt(nextNeed) + '</b></td>' +
+                    '<td class="r"><b>' + fmt(nextBudget) + '</b></td>' +
+                '</tr>';
+            }).join('');
+
+            document.getElementById('ai-nextyear-table').innerHTML =
+                '<colgroup><col style="width:4%;"><col style="width:19%;"><col style="width:8%;"><col style="width:17%;"><col style="width:9%;"><col style="width:9%;"><col style="width:15%;"><col style="width:9%;"><col style="width:10%;"></colgroup>' +
+                '<thead><tr><th>ที่</th><th>รายการสินค้า</th><th>BEP (เล่ม)</th><th>ความสามารถผ่าน BEP</th><th>ขาย 100% เป้า</th><th>คงเหลือยกไป</th><th>แผนผลิตปีถัดไป</th><th>พิมพ์ปีหน้า</th><th>งบปีหน้า(บ.)</th></tr></thead>' +
+                '<tbody>' + nextRows +
+                '<tr style="background:#f1f5f9;font-weight:bold;">' +
+                    '<td colspan="5" class="r">รวมคาดการณ์สำหรับวางแผนงบประมาณปีถัดไป</td>' +
+                    '<td class="r">' + fmt(sumEndStock) + '</td>' +
+                    '<td class="c">ไม่ต้องพิมพ์ ' + noPrintCount + ' ปก</td>' +
+                    '<td class="r txt-navy">' + fmt(sumNextPrint) + '</td>' +
+                    '<td class="r txt-red">' + fmt(sumNextBudget) + '</td>' +
+                '</tr></tbody>';
+
+            document.getElementById('ai-nextyear-summary').innerHTML =
+                '<b>สรุปงบประมาณอ้างอิงปีถัดไป:</b> บนสมมติฐานขายได้ 100% ตามเป้า จะมีสต๊อกยกไปปีหน้า <b>' + fmt(sumEndStock) + ' เล่ม</b> และต้องใช้งบประมาณสั่งพิมพ์เพิ่มเติมสำหรับปีถัดไปประมาณ <b>' + fmt(sumNextBudget) + ' บาท</b> (สำหรับยอดพิมพ์รวม <b>' + fmt(sumNextPrint) + ' เล่ม</b> อ้างอิงต้นทุนปีปัจจุบัน)';
+
+            // ตาราง AI ส่วนที่ 3: กำไรสุทธิจริงต่อเล่ม (ราคาปกหักส่วนลด - ต้นทุนจริง) + แนะนำเพดานต้นทุนเพื่อให้ BEP ไม่เกิน 40% ของยอดพิมพ์
+            var overCeiling = 0;
+            var costRows = mockItems.map(function(it, i) {
+                var netSell = it.price * (1 - discPct / 100);
+                var actualProfitUnit = netSell - it.cost;
+                var actualProfitPct = netSell > 0 ? (actualProfitUnit / netSell) * 100 : 0;
+                var totalItemProfit = actualProfitUnit * it.printQty;
+
+                // เกณฑ์มาตรฐานสิ่งพิมพ์: จุดคุ้มทุน BEP ไม่ควรเกิน 40% ของยอดพิมพ์ (คือ ต้นทุนต่อเล่มไม่เกิน 40% ของรายรับสุทธิหลังหักส่วนลด)
+                var safeMaxCost = netSell * 0.40;
+                var isSafe = it.cost <= safeMaxCost;
+                if (!isSafe) overCeiling++;
+
+                var advice = isSafe
+                    ? '<span class="txt-green">✓ ต้นทุนเหมาะสม (BEP &le; 40% ของยอดพิมพ์)</span>'
+                    : '<span class="txt-red">⚠️ ทุนสูงกว่าเกณฑ์ ควรต่อรองให้ไม่เกิน ' + fmt(safeMaxCost, 2) + ' บ./เล่ม</span>';
+
+                return '<tr>' +
+                    '<td class="c">' + (i + 1) + '</td>' +
+                    '<td class="wrap"><b>' + it.name + '</b></td>' +
+                    '<td class="r">' + fmt(it.price, 2) + '</td>' +
+                    '<td class="r"><b>' + fmt(netSell, 2) + '</b></td>' +
+                    '<td class="r">' + fmt(it.cost, 2) + '</td>' +
+                    '<td class="r ' + (isSafe ? 'txt-green' : 'txt-navy') + '">' + fmt(actualProfitUnit, 2) + ' บ. (' + fmt(actualProfitPct, 1) + '%)</td>' +
+                    '<td class="r"><b>' + fmt(totalItemProfit) + '</b></td>' +
+                    '<td class="r txt-navy">&le; ' + fmt(safeMaxCost, 2) + '</td>' +
+                    '<td class="wrap">' + advice + '</td>' +
+                '</tr>';
+            }).join('');
+
+            document.getElementById('ai-cost-margin-table').innerHTML =
+                '<colgroup><col style="width:4%;"><col style="width:18%;"><col style="width:7%;"><col style="width:9%;"><col style="width:8%;"><col style="width:14%;"><col style="width:11%;"><col style="width:9%;"><col style="width:20%;"></colgroup>' +
+                '<thead><tr>' +
+                    '<th>ที่</th><th>รายการสินค้า</th><th>ราคาปก</th><th>รายรับสุทธิ (-' + discPct + '%)</th>' +
+                    '<th>ทุนที่ใช้</th><th>กำไรส่วนที่เหลือจริง/เล่ม (บ. / %)</th><th>กำไรสุทธิรวม(บ.)</th>' +
+                    '<th>เพดานทุนแนะนำ</th><th>ข้อเสนอแนะการควบคุมต้นทุน Supplier</th>' +
+                '</tr></thead>' +
+                '<tbody>' + costRows + '</tbody>';
+
+            document.getElementById('ai-cost-summary').innerHTML =
+                '<b>คำอธิบายการคำนวณกำไรและเพดานต้นทุน:</b> กำไรส่วนที่เหลือต่อเล่มเกิดจาก <i>(ราคาปก หักส่วนลดการค้า ' + discPct + '%) ลบด้วย ต้นทุนผลิตจริง</i> โดยระบบใช้เกณฑ์มาตรฐานควบคุมจุดคุ้มทุนไม่ให้เกิน 40% ของยอดสั่งพิมพ์ (ต้นทุนไม่เกิน 40% ของรายรับสุทธิ) พบรายการที่อยู่ในเกณฑ์เหมาะสม <b>' + (mockItems.length - overCeiling) + ' รายการ</b> และรายการที่ควรเจรจาปรับลดต้นทุนในรอบถัดไป <b>' + overCeiling + ' รายการ</b>';
+        }
+
+        function setOrientation(mode) {
+            currentOrient = mode;
+            document.getElementById('doc-sheet').className = 'a4-sheet ' + mode;
+            document.getElementById('btn-land').className = 'btn-mode ' + (mode === 'landscape' ? 'active' : '');
+            document.getElementById('btn-port').className = 'btn-mode ' + (mode === 'portrait' ? 'active' : '');
+            document.getElementById('dynamic-page-style').innerHTML = '@page { size: A4 ' + mode + '; margin: 9mm; }';
+
+            // ปรับขนาดฟอนต์และระยะขอบเซลล์อัตโนมัติไม่ให้ข้อมูลล้นตารางเมื่อเลือกแนวตั้ง
+            if (mode === 'portrait') {
+                document.getElementById('font-sel').value = '11pt';
+                document.documentElement.style.setProperty('--table-font-size', '11pt');
+                document.documentElement.style.setProperty('--cell-pad', '2.5px 2.5px');
+            } else {
+                document.getElementById('font-sel').value = '13.5pt';
+                document.documentElement.style.setProperty('--table-font-size', '13.5pt');
+                document.documentElement.style.setProperty('--cell-pad', '3.5px 4px');
+            }
+        }
+
+        function setFontSize(val) {
+            document.documentElement.style.setProperty('--table-font-size', val);
+        }
+
+        function exportWord() {
+            var isLand = currentOrient === 'landscape';
+            var pageSize = isLand ? '841.9pt 595.3pt; mso-page-orientation:landscape;' : '595.3pt 841.9pt; mso-page-orientation:portrait;';
+            var tFont = document.getElementById('font-sel').value;
+            var clone = document.getElementById('doc-sheet').cloneNode(true);
+            clone.querySelectorAll('[contenteditable]').forEach(function(el) { el.removeAttribute('contenteditable'); });
+
+            var fontRule = "font-family:'TH Sarabun New','TH Sarabun PSK','Sarabun',sans-serif;mso-ascii-font-family:'TH Sarabun New';mso-hansi-font-family:'TH Sarabun New';mso-bidi-font-family:'TH Sarabun New';";
+            var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">' +
+                '<head><meta charset="utf-8"><style>' +
+                '@page Section1 { size: ' + pageSize + ' margin: 25.5pt 25.5pt 25.5pt 25.5pt; }' +
+                'div.Section1 { page: Section1; }' +
+                'body, div, p, table, th, td, b, span { ' + fontRule + ' font-size: 14pt; }' +
+                'table.rpt-table { width:100%; border-collapse:collapse; table-layout:fixed; border:1px solid #000; margin:6px 0 10px 0; }' +
+                'table.rpt-table th, table.rpt-table td { border:1px solid #000; padding:3px 3.5px; font-size:' + tFont + '; word-wrap:break-word; ' + fontRule + ' }' +
+                'table.rpt-table th { background:#f1f5f9; text-align:center; font-weight:bold; }' +
+                '.txt-green { color:#047857; font-weight:bold; } .txt-red { color:#dc2626; font-weight:bold; } .txt-navy { color:#002060; font-weight:bold; }' +
+                '.section-title { font-size:14.5pt; font-weight:bold; color:#002060; border-bottom:1.5px solid #002060; margin-top:10px; }' +
+                '.editable-field { border:1px solid #000; padding:6px 10px; }' +
+                'td.c { text-align:center; } td.r { text-align:right; } td.wrap { text-align:left; }' +
+                '</style></head><body><div class="Section1">' + clone.innerHTML + '</div></body></html>';
+
+            var a = document.createElement('a');
+            a.href = 'data:application/vnd.ms-word;charset=utf-8,' + encodeURIComponent(html);
+            a.download = 'Pur_6911-001_Report_' + currentOrient + '.doc';
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        }
+
+        function copyForGoogleDocs() {
+            var sheet = document.getElementById('doc-sheet');
+            var range = document.createRange();
+            range.selectNode(sheet);
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            document.execCommand('copy');
+            sel.removeAllRanges();
+            alert('✅ คัดลอกตารางและรายงานเรียบร้อยแล้ว สามารถกด Ctrl+V วางลงใน Google Docs ได้ทันทีครับ');
+        }
+
+        renderAll();
+    </script>
+</body>
+</html>
