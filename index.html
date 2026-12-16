@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Purchase Planning & BEP — V3.3 Clean</title>
+  <title>Purchase Planning & BEP — V3.4 Complete</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
@@ -40,13 +40,12 @@
 </head>
 <body class="h-screen flex flex-col overflow-hidden text-slate-800">
 
-  <!-- LOGIN VIEW -->
   <div id="loginView" class="flex-1 flex items-center justify-center p-4">
     <form id="loginForm" class="bg-white p-8 rounded-3xl shadow-xl border-t-8 border-[#002060] w-full max-w-md space-y-4 flex flex-col items-center">
       <img id="loginLogo" alt="Logo" class="h-24 w-auto object-contain" />
       <div class="flex items-center justify-center gap-2">
         <h1 class="text-2xl font-bold text-[#002060]">Purchase Planning</h1>
-        <span class="bg-[#002060] text-white text-xs font-bold px-3 py-1 rounded-full">V3.3</span>
+        <span class="bg-[#002060] text-white text-xs font-bold px-3 py-1 rounded-full">V3.4</span>
       </div>
       <div id="pingBadge" class="w-full text-xs bg-emerald-50 border border-emerald-200 text-emerald-800 px-3 py-2 rounded-lg flex justify-between items-center">
         <span>⚪ กำลังตรวจสอบเซิร์ฟเวอร์...</span>
@@ -58,7 +57,6 @@
     </form>
   </div>
 
-  <!-- MAIN APP VIEW -->
   <div id="mainView" class="hidden flex-1 flex flex-col p-2.5 gap-2 overflow-hidden">
     <div id="activeFileBanner" class="hidden bg-sky-900 text-white px-4 py-1.5 rounded-lg text-xs flex flex-wrap justify-between items-center gap-2">
       <div id="activeFileLabel"></div>
@@ -74,7 +72,7 @@
         <div>
           <div class="flex items-center gap-2">
             <h2 class="text-base font-bold text-[#002060]">Purchase Planning & BEP</h2>
-            <span class="bg-violet-100 text-violet-900 text-[11px] font-bold px-2 py-0.5 rounded">V3.3</span>
+            <span class="bg-violet-100 text-violet-900 text-[11px] font-bold px-2 py-0.5 rounded">V3.4</span>
             <span id="roleBadge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900"></span>
           </div>
           <div class="flex items-center gap-2 mt-1 text-xs flex-wrap">
@@ -105,11 +103,18 @@
       </div>
 
       <div class="p-2 bg-slate-100 border-b flex flex-wrap items-center gap-2 text-xs shrink-0">
-        <input id="searchInput" placeholder="🔍 ค้นหารหัส / ชื่อสินค้า / กลุ่ม / Supplier..." class="border rounded-lg px-3 py-1 bg-white w-72 outline-none" />
+        <input id="searchInput" placeholder="🔍 ค้นหารหัส / ชื่อสินค้า / กลุ่ม / Supplier..." class="border rounded-lg px-3 py-1 bg-white w-64 outline-none" />
         <label class="bg-white border-2 border-[#002060] text-[#002060] font-bold px-2.5 py-1 rounded-lg cursor-pointer">
-          📤 นำเข้า Excel
-          <input id="excelInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+          🎯 อัปโหลดเป้าขาย
+          <input id="targetExcelInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
         </label>
+        <label class="bg-white border-2 border-orange-500 text-orange-600 font-bold px-2.5 py-1 rounded-lg cursor-pointer">
+          📦 อัปโหลดสต๊อก
+          <input id="stockExcelInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+        </label>
+        <span class="font-bold text-slate-700">เผื่อ(%):</span>
+        <input id="safePctInput" type="number" value="0" class="border rounded px-1.5 py-1 w-14 text-center font-bold bg-white" />
+        <button id="btnAiQuick" class="bg-violet-600 hover:bg-violet-700 text-white font-bold px-2.5 py-1 rounded-lg">🤖 AI สรุป</button>
         <button id="btnSyncPlanToPur" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-2.5 py-1 rounded-lg">ส่งแผนไปจัดซื้อ ➔</button>
         <button id="btnAutoSupplier" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-2.5 py-1 rounded-lg">🏭 เลือก Supplier ต่ำสุด</button>
         <button id="btnAddRow" class="bg-white border font-bold px-2.5 py-1 rounded-lg text-slate-700">+ เพิ่มรายการ</button>
@@ -121,7 +126,27 @@
     </div>
   </div>
 
-  <!-- SAVE / LOAD DRIVE FILE MODAL -->
+  <div id="sheetModal" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border-t-8 border-orange-500 p-5 space-y-4 text-xs">
+      <h3 class="font-bold text-base text-[#002060]">📄 เลือกชีตจากไฟล์ Excel</h3>
+      <select id="sheetSelect" class="border rounded-lg p-2 w-full font-bold bg-white"></select>
+      <div class="flex gap-2 justify-end">
+        <button id="btnCancelSheet" class="bg-slate-200 text-slate-700 font-bold px-4 py-2 rounded-lg">ยกเลิก</button>
+        <button id="btnConfirmSheet" class="bg-orange-600 hover:bg-orange-700 text-white font-bold px-4 py-2 rounded-lg">ยืนยันนำเข้า</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="aiQuickModal" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border-t-8 border-violet-600 p-5 space-y-4 text-xs">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-[#002060]">🤖 สรุปด่วน Top 10 ขาดสต๊อก / เป้าขายสูงสุด</h3>
+        <button id="btnCloseAiQuick" class="text-xl font-bold text-slate-400 hover:text-red-500">✖</button>
+      </div>
+      <div id="aiQuickBody" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </div>
+  </div>
+
   <div id="fileModal" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-4xl max-h-[90vh] rounded-2xl shadow-2xl border-t-8 border-sky-700 flex flex-col overflow-hidden">
       <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
@@ -160,7 +185,6 @@
     </div>
   </div>
 
-  <!-- SUPPLIER MODAL -->
   <div id="suppModal" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-4xl max-h-[88vh] rounded-2xl shadow-2xl border-t-8 border-amber-500 flex flex-col overflow-hidden">
       <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
@@ -180,7 +204,6 @@
     </div>
   </div>
 
-  <!-- EXECUTIVE REPORT MODAL -->
   <div id="reportModal" class="hidden fixed inset-0 bg-slate-900/85 z-50 overflow-y-auto p-4 pt-20">
     <div class="fixed top-2.5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2 rounded-xl shadow-2xl flex flex-wrap items-center gap-2.5 z-[60] max-w-[96vw] border border-slate-700 text-xs">
       <button id="btnToggleScope" class="bg-sky-700 px-2.5 py-1 rounded-lg font-bold">🔎 เฉพาะที่กรอง</button>
@@ -220,14 +243,15 @@
 
     const state = {
       role: "user", passCode: "", tab: "plan", docNo: "Pur:6912-001", fiscalYear: "2569",
-      avgDisc: 30, search: "", reportFilteredOnly: true, orient: "landscape", tableFont: "13.5pt",
+      avgDisc: 30, safePct: 0, search: "", reportFilteredOnly: true, orient: "landscape", tableFont: "13.5pt",
       threshPct: 50, useColor: true, showAiAppendix: true,
       execComment: "1. เห็นควรอนุมัติจัดพิมพ์ตามจำนวนและผู้จัดพิมพ์ (Supplier) ที่เสนอ โดยจัดเก็บต้นทุนและจำนวนพิมพ์รอบนี้เป็นฐานอ้างอิงประจำปี 2569\n2. รายการที่มีสัดส่วนจุดคุ้มทุน (BEP) สูงเกิน 40% ของยอดพิมพ์ ให้ฝ่ายจัดซื้อเจรจาต่อรองราคาต้นทุนกับ Supplier ในรอบการพิมพ์ถัดไป",
       planData: JSON.parse(localStorage.getItem("p_plan") || "[]"),
       data: JSON.parse(localStorage.getItem("p_data") || "[]"),
       settings: JSON.parse(localStorage.getItem("p_sets") || '{"printers":["โรงพิมพ์ A","โรงพิมพ์ B"],"products":[],"suppliers":[]}'),
       driveFiles: JSON.parse(localStorage.getItem("p_drive_files") || "[]"),
-      loadedFile: null
+      loadedFile: null,
+      pendingSheet: null
     };
 
     function toNum(v) {
@@ -239,6 +263,11 @@
 
     function fmtNum(n, dec = 0) {
       return toNum(n).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    }
+
+    function getRecQty(row) {
+      const base = Math.max(0, toNum(row.target) - toNum(row.stock));
+      return base + Math.ceil(base * (toNum(state.safePct) / 100));
     }
 
     function getLogoUri() {
@@ -342,9 +371,9 @@
       const wrap = $("tableWrap");
       if (state.tab === "plan") {
         const rows = getFilteredRows(state.planData);
-        if (!rows.length) { wrap.innerHTML = `<div class="p-12 text-center text-slate-400 font-bold">ยังไม่มีรายการในแผนผลิต — กด "☁️ ดึงข้อมูล Cloud", นำเข้า Excel หรือเปิดไฟล์จาก Google Drive</div>`; return; }
-        wrap.innerHTML = `<table class="w-full text-xs border-collapse"><thead class="bg-slate-100 sticky top-0 border-b"><tr><th class="p-2 text-left">กลุ่มชุดหนังสือ</th><th class="p-2 text-left">รหัส</th><th class="p-2 text-left">รายการสินค้า</th><th class="p-2 text-right">ราคาปก</th><th class="p-2 text-right">เป้าขาย</th><th class="p-2 text-right">สต๊อกคงเหลือ</th><th class="p-2 text-right text-emerald-700">ยอดผลิตแนะนำ</th><th class="p-2 text-center">ลบ</th></tr></thead><tbody class="divide-y">${rows.map(r => {
-          const rec = Math.max(0, toNum(r.target) - toNum(r.stock));
+        if (!rows.length) { wrap.innerHTML = `<div class="p-12 text-center text-slate-400 font-bold">ยังไม่มีรายการในแผนผลิต — กด "🎯 อัปโหลดเป้าขาย", "📦 อัปโหลดสต๊อก", "☁️ ดึงข้อมูล Cloud" หรือเปิดไฟล์จาก Google Drive</div>`; return; }
+        wrap.innerHTML = `<table class="w-full text-xs border-collapse"><thead class="bg-slate-100 sticky top-0 border-b"><tr><th class="p-2 text-left">กลุ่มชุดหนังสือ</th><th class="p-2 text-left">รหัส</th><th class="p-2 text-left">รายการสินค้า</th><th class="p-2 text-right">ราคาปก</th><th class="p-2 text-right">เป้าขาย</th><th class="p-2 text-right">สต๊อกคงเหลือ</th><th class="p-2 text-right text-emerald-700">ยอดผลิตแนะนำ (+${state.safePct}%)</th><th class="p-2 text-center">ลบ</th></tr></thead><tbody class="divide-y">${rows.map(r => {
+          const rec = getRecQty(r);
           return `<tr class="hover:bg-blue-50/40"><td class="p-1.5"><input data-id="${r.id}" data-f="group" data-t="plan" value="${normalizeSeriesGroup(r)}" class="cell-edit w-36 bg-transparent px-1" /></td><td class="p-1.5"><input data-id="${r.id}" data-f="productCode" data-t="plan" value="${r.productCode || "-"}" class="cell-edit w-24 bg-transparent px-1" /></td><td class="p-1.5 font-bold text-[#002060]"><input data-id="${r.id}" data-f="name" data-t="plan" value="${r.name || ""}" class="cell-edit w-64 bg-transparent px-1" /></td><td class="p-1.5 text-right"><input data-id="${r.id}" data-f="price" data-t="plan" value="${toNum(r.price)}" class="cell-edit w-20 text-right bg-transparent px-1" /></td><td class="p-1.5 text-right"><input data-id="${r.id}" data-f="target" data-t="plan" value="${toNum(r.target)}" class="cell-edit w-24 text-right font-bold text-[#002060] bg-blue-50/50 px-1" /></td><td class="p-1.5 text-right"><input data-id="${r.id}" data-f="stock" data-t="plan" value="${toNum(r.stock)}" class="cell-edit w-24 text-right font-bold text-orange-600 bg-orange-50/50 px-1" /></td><td class="p-1.5 text-right font-bold text-emerald-700">${fmtNum(rec)}</td><td class="p-1.5 text-center"><button data-del="${r.id}" data-t="plan" class="del-btn text-red-500 font-bold px-2">×</button></td></tr>`;
         }).join("")}</tbody></table>`;
       } else {
@@ -352,6 +381,58 @@
         if (!rows.length) { wrap.innerHTML = `<div class="p-12 text-center text-slate-400 font-bold">ยังไม่มีรายการวิเคราะห์จัดซื้อ — กด "ส่งแผนไปจัดซื้อ" หรือเปิดไฟล์จาก Google Drive</div>`; return; }
         wrap.innerHTML = `<table class="w-full text-xs border-collapse"><thead class="bg-slate-100 sticky top-0 border-b"><tr><th class="p-2 text-left">กลุ่มชุดหนังสือ</th><th class="p-2 text-left">รหัส</th><th class="p-2 text-left">รายการสินค้า</th><th class="p-2 text-right">ปก</th><th class="p-2 text-right">ยอดพิมพ์</th><th class="p-2 text-right">ทุน/เล่ม</th><th class="p-2 text-right">รวมทุน</th><th class="p-2 text-right text-emerald-700">BEP</th><th class="p-2 text-left">Supplier</th><th class="p-2 text-left">เครดิต</th><th class="p-2 text-left">หมายเหตุ</th><th class="p-2 text-center">ลบ</th></tr></thead><tbody class="divide-y">${rows.map(r => `<tr class="hover:bg-blue-50/40"><td class="p-1.5"><input data-id="${r.id}" data-f="group" data-t="pur" value="${r.group}" class="cell-edit w-32 bg-transparent px-1" /></td><td class="p-1.5"><input data-id="${r.id}" data-f="productCode" data-t="pur" value="${r.productCode || "-"}" class="cell-edit w-20 bg-transparent px-1" /></td><td class="p-1.5 font-bold text-[#002060]"><input data-id="${r.id}" data-f="name" data-t="pur" value="${r.name || ""}" class="cell-edit w-56 bg-transparent px-1" /></td><td class="p-1.5 text-right"><input data-id="${r.id}" data-f="price" data-t="pur" value="${toNum(r.price)}" class="cell-edit w-16 text-right bg-transparent px-1" /></td><td class="p-1.5 text-right"><input data-id="${r.id}" data-f="produceQty" data-t="pur" value="${toNum(r.produceQty)}" class="cell-edit w-20 text-right font-bold text-[#002060] bg-blue-50/50 px-1" /></td><td class="p-1.5 text-right"><input data-id="${r.id}" data-f="cost" data-t="pur" value="${toNum(r.cost)}" class="cell-edit w-20 text-right font-bold text-red-600 bg-amber-50/50 px-1" /></td><td class="p-1.5 text-right font-bold">${fmtNum(r.bepMoney)}</td><td class="p-1.5 text-right font-bold text-emerald-700">${fmtNum(r.bepQty)}</td><td class="p-1.5"><input data-id="${r.id}" data-f="printer" data-t="pur" value="${r.printer || ""}" class="cell-edit w-28 bg-transparent px-1" /></td><td class="p-1.5"><input data-id="${r.id}" data-f="creditTerm" data-t="pur" value="${r.creditTerm || ""}" class="cell-edit w-20 bg-transparent px-1" /></td><td class="p-1.5"><input data-id="${r.id}" data-f="remark" data-t="pur" value="${r.remark || ""}" class="cell-edit w-40 bg-transparent px-1" /></td><td class="p-1.5 text-center"><button data-del="${r.id}" data-t="pur" class="del-btn text-red-500 font-bold px-2">×</button></td></tr>`).join("")}</tbody></table>`;
       }
+    }
+
+    function mergePlanSheetRows(rawRows, mode) {
+      for (const r of rawRows) {
+        const name = String(r["รายการสินค้า"] || r["ชื่อสินค้า"] || r["PRODUCT_NAME"] || r["ชื่อหนังสือ"] || "").trim();
+        if (!name || name.toLowerCase().includes("รวม")) continue;
+        const code = String(r["รหัสสินค้า"] || r["PRODUCT_CODE"] || "-").trim() || "-";
+        const price = toNum(r["ราคาปก"] || r["PRICE_PER_UNIT"] || r["ราคา"]);
+        const targetVal = toNum(r["เป้าขาย"] || r["TARGET_QTY"] || r["รวมเป้าหมาย"] || r["เป้าหมาย"]);
+        const stockVal = toNum(r["สต๊อก"] || r["คงเหลือ"] || r["จำนวนคงเหลือ"] || r["สต๊อกคงเหลือ"]);
+        const group = normalizeSeriesGroup({ group: r["กลุ่มสินค้า"] || r["หมวด"] || r["กลุ่ม"] || "", name });
+
+        const idx = state.planData.findIndex(p =>
+          (code !== "-" && String(p.productCode || "").toUpperCase() === code.toUpperCase()) ||
+          String(p.name || "").trim().toLowerCase() === name.toLowerCase()
+        );
+        if (idx >= 0) {
+          if (mode === "target") state.planData[idx].target = toNum(state.planData[idx].target) + targetVal;
+          else if (mode === "stock") state.planData[idx].stock = toNum(state.planData[idx].stock) + stockVal;
+          else { state.planData[idx].target += targetVal; state.planData[idx].stock += stockVal; }
+          if (price > 0) state.planData[idx].price = price;
+          state.planData[idx].group = normalizeSeriesGroup(state.planData[idx]);
+        } else {
+          state.planData.push({
+            id: Date.now() + Math.random(),
+            group,
+            productCode: code,
+            name,
+            price,
+            target: mode === "stock" ? 0 : targetVal,
+            stock: mode === "target" ? 0 : stockVal
+          });
+        }
+      }
+      persistLocal();
+      renderTable();
+    }
+
+    function handleExcelUpload(file, mode) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const wb = XLSX.read(ev.target.result, { type: "binary" });
+        if (wb.SheetNames.length > 1) {
+          state.pendingSheet = { wb, mode };
+          $("sheetSelect").innerHTML = wb.SheetNames.map(s => `<option value="${s}">${s}</option>`).join("");
+          $("sheetModal").classList.remove("hidden");
+        } else {
+          mergePlanSheetRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" }), mode);
+        }
+      };
+      reader.readAsBinaryString(file);
     }
 
     function renderExecutiveReport() {
@@ -493,6 +574,29 @@
     $("docNoInput").oninput = e => { state.docNo = e.target.value; updateHeaderAndSummary(); };
     $("fiscalYearInput").oninput = e => { state.fiscalYear = e.target.value; };
     $("avgDiscInput").oninput = e => { state.avgDisc = toNum(e.target.value); renderTable(); };
+    $("safePctInput").oninput = e => { state.safePct = toNum(e.target.value); renderTable(); };
+
+    $("targetExcelInput").onchange = e => { handleExcelUpload(e.target.files[0], "target"); e.target.value = ""; };
+    $("stockExcelInput").onchange = e => { handleExcelUpload(e.target.files[0], "stock"); e.target.value = ""; };
+    $("btnCancelSheet").onclick = () => { state.pendingSheet = null; $("sheetModal").classList.add("hidden"); };
+    $("btnConfirmSheet").onclick = () => {
+      if (!state.pendingSheet) return;
+      const sName = $("sheetSelect").value;
+      const rows = XLSX.utils.sheet_to_json(state.pendingSheet.wb.Sheets[sName], { defval: "" });
+      mergePlanSheetRows(rows, state.pendingSheet.mode);
+      state.pendingSheet = null;
+      $("sheetModal").classList.add("hidden");
+    };
+
+    $("btnAiQuick").onclick = () => {
+      const shorts = state.planData.map(p => ({ ...p, sf: Math.max(0, toNum(p.target) - toNum(p.stock)) })).filter(p => p.sf > 0).sort((a, b) => b.sf - a.sf).slice(0, 10);
+      const targets = state.planData.slice().sort((a, b) => toNum(b.target) - toNum(a.target)).slice(0, 10);
+      $("aiQuickBody").innerHTML = `
+        <div class="border rounded-xl p-3"><b class="text-red-600 block mb-2">🚨 Top 10 ขาดสต๊อก</b>${shorts.map((s, i) => `<div class="flex justify-between border-b py-1"><span>${i + 1}. ${s.name}</span><b class="text-red-600">ขาด ${fmtNum(s.sf)}</b></div>`).join("") || '<div class="text-slate-400">ไม่มีรายการขาดสต๊อก</div>'}</div>
+        <div class="border rounded-xl p-3"><b class="text-blue-700 block mb-2">📈 Top 10 เป้าขายสูงสุด</b>${targets.map((s, i) => `<div class="flex justify-between border-b py-1"><span>${i + 1}. ${s.name}</span><b>${fmtNum(s.target)}</b></div>`).join("") || '<div class="text-slate-400">ไม่มีรายการเป้าขาย</div>'}</div>`;
+      $("aiQuickModal").classList.remove("hidden");
+    };
+    $("btnCloseAiQuick").onclick = () => $("aiQuickModal").classList.add("hidden");
 
     $("tableWrap").addEventListener("change", e => {
       if (!e.target.classList.contains("cell-edit")) return;
@@ -518,10 +622,10 @@
     };
 
     $("btnSyncPlanToPur").onclick = () => {
-      const picks = state.planData.filter(p => Math.max(0, toNum(p.target) - toNum(p.stock)) > 0);
+      const picks = state.planData.filter(p => getRecQty(p) > 0);
       if (!picks.length) return alert("ไม่มีรายการที่มียอดผลิตแนะนำมากกว่า 0");
       for (const p of picks) {
-        const qty = Math.max(0, toNum(p.target) - toNum(p.stock));
+        const qty = getRecQty(p);
         const exist = state.data.find(d => d.name === p.name && toNum(d.price) === toNum(p.price));
         if (exist) { exist.produceQty = qty; exist.group = normalizeSeriesGroup(p); }
         else state.data.push(calcPurchaseRow({ id: Date.now() + Math.random(), group: normalizeSeriesGroup(p), productCode: p.productCode || "-", name: p.name, price: toNum(p.price), target: toNum(p.target), stock: toNum(p.stock), produceQty: qty, cost: 0, printer: "", creditTerm: "", remark: "" }, state.avgDisc));
@@ -552,22 +656,6 @@
       } catch (err) { alert("⚠️ ดึงข้อมูลไม่สำเร็จ: " + err.message); }
     };
 
-    $("excelInput").onchange = e => {
-      const file = e.target.files[0]; if (!file) return;
-      const reader = new FileReader();
-      reader.onload = ev => {
-        const wb = XLSX.read(ev.target.result, { type: "binary" });
-        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
-        for (const r of rows) {
-          const name = String(r["รายการสินค้า"] || r["ชื่อสินค้า"] || r["PRODUCT_NAME"] || "").trim();
-          if (!name) continue;
-          state.planData.push({ id: Date.now() + Math.random(), group: normalizeSeriesGroup({ group: r["กลุ่มสินค้า"] || r["หมวด"] || "", name }), productCode: String(r["รหัสสินค้า"] || r["PRODUCT_CODE"] || "-").trim(), name, price: toNum(r["ราคาปก"] || r["PRICE_PER_UNIT"]), target: toNum(r["เป้าขาย"] || r["TARGET_QTY"]), stock: toNum(r["สต๊อก"] || r["คงเหลือ"]) });
-        }
-        persistLocal(); renderTable();
-      };
-      reader.readAsBinaryString(file); e.target.value = "";
-    };
-
     $("btnOpenFileModal").onclick = () => { $("fileModal").classList.remove("hidden"); refreshDriveFiles(); };
     $("btnBannerSave").onclick = () => { $("fileModal").classList.remove("hidden"); refreshDriveFiles(); };
     $("btnCloseFileModal").onclick = () => $("fileModal").classList.add("hidden");
@@ -580,7 +668,7 @@
         const isAdmin = state.passCode === "pass1111";
         const savedBy = $("saveByInput").value.trim() || (isAdmin ? "Admin (pass1111)" : `User (${state.passCode})`);
         const basePrefix = state.loadedFile?.basePrefix || buildBasePrefix(state.docNo);
-        const snap = { docNo: state.docNo, fiscalYear: state.fiscalYear, avgDisc: state.avgDisc, execComment: state.execComment, planData: state.planData, data: state.data, settings: state.settings };
+        const snap = { docNo: state.docNo, fiscalYear: state.fiscalYear, avgDisc: state.avgDisc, safePct: state.safePct, execComment: state.execComment, planData: state.planData, data: state.data, settings: state.settings };
         const res = await apiPost({ action: "save_purchase_file", folderId: DRIVE_CONFIG.folderId, docNo: state.docNo, basePrefix, parentFileName: state.loadedFile?.fileName || "", savedBy, passCode: state.passCode, isAdminPass1111: isAdmin, note: $("saveNoteInput").value.trim(), snapshot: JSON.stringify(snap), planData: state.planData, data: state.data, settings: state.settings });
         if (!res.ok && res.status !== "ok") throw new Error(res.message || "บันทึกไฟล์ไม่สำเร็จ");
         state.loadedFile = { fileName: res.fileName, basePrefix: res.basePrefix, versionTag: res.versionTag, savedBy: res.savedBy };
