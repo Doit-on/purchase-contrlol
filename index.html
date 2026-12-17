@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Purchase Planning & BEP — V3.6 Complete</title>
+  <title>Purchase Planning & BEP — V3.7 Complete</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
@@ -36,6 +36,8 @@
     .editable-field { background: #fffbeb; border: 1px dashed #d97706; padding: 6px 10px; min-height: 42px; outline: none; }
     .editable-cell { background: #fffbeb; outline: none; }
     .assumption-banner { background: #f8fafc; border: 1px solid #475569; padding: 5px 9px; font-size: 13pt; margin: 6px 0; }
+    th.sortable { cursor: pointer; user-select: none; transition: background-color 0.15s; }
+    th.sortable:hover { background-color: #e2e8f0; }
   </style>
 </head>
 <body class="h-screen flex flex-col overflow-hidden text-slate-800">
@@ -46,7 +48,7 @@
       <img id="loginLogo" alt="Logo" class="h-24 w-auto object-contain" />
       <div class="flex items-center justify-center gap-2">
         <h1 class="text-2xl font-bold text-[#002060]">Purchase Planning</h1>
-        <span class="bg-[#002060] text-white text-xs font-bold px-3 py-1 rounded-full">V3.6</span>
+        <span class="bg-[#002060] text-white text-xs font-bold px-3 py-1 rounded-full">V3.7</span>
       </div>
       <div id="pingBadge" class="w-full text-xs bg-emerald-50 border border-emerald-200 text-emerald-800 px-3 py-2 rounded-lg flex justify-between items-center">
         <span>⚪ กำลังตรวจสอบเซิร์ฟเวอร์...</span>
@@ -74,7 +76,7 @@
         <div>
           <div class="flex items-center gap-2">
             <h2 class="text-base font-bold text-[#002060]">Purchase Planning & BEP</h2>
-            <span class="bg-violet-100 text-violet-900 text-[11px] font-bold px-2 py-0.5 rounded">V3.6</span>
+            <span class="bg-violet-100 text-violet-900 text-[11px] font-bold px-2 py-0.5 rounded">V3.7</span>
             <span id="roleBadge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900"></span>
           </div>
           <div class="flex items-center gap-2 mt-1 text-xs flex-wrap">
@@ -105,7 +107,11 @@
       </div>
 
       <div class="p-2 bg-slate-100 border-b flex flex-wrap items-center gap-2 text-xs shrink-0">
-        <input id="searchInput" placeholder="🔍 ค้นหารหัส / ชื่อสินค้า / กลุ่ม / Supplier..." class="border rounded-lg px-3 py-1 bg-white w-64 outline-none" />
+        <input id="searchInput" placeholder="🔍 ค้นหารหัส / ชื่อสินค้า / ซีรีส์ / กลุ่ม / Supplier..." class="border rounded-lg px-3 py-1 bg-white w-60 outline-none" />
+        <select id="seriesFilter" class="border rounded-lg px-2 py-1 bg-white font-bold text-[#002060] outline-none">
+          <option value="">📚 ทุกซีรีส์</option>
+        </select>
+        <button id="btnAutoSeries" title="จัดกลุ่มซีรีส์อัตโนมัติจากชื่อสินค้า" class="bg-slate-700 hover:bg-slate-800 text-white font-bold px-2.5 py-1 rounded-lg">🏷️ จัดซีรีส์อัตโนมัติ</button>
         <label class="bg-white border-2 border-[#002060] text-[#002060] font-bold px-2.5 py-1 rounded-lg cursor-pointer">
           🎯 อัปโหลดเป้าขาย
           <input id="targetExcelInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
@@ -246,11 +252,29 @@
       folderUrl: "https://drive.google.com/drive/u/0/folders/1s_01i-0yNgWxMAUIrWW-Zbpy7tLMW9KF"
     };
     const SERIES_SECONDARY = "แบบเรียนมัธยม";
+    const SERIES_PATTERNS = [
+      { label: "New World", re: /new\s*world/i },
+      { label: "Get Involved!", re: /get\s*involved/i },
+      { label: "Step Up", re: /step\s*up/i },
+      { label: "Voice Up", re: /voice\s*up/i },
+      { label: "Moving Up", re: /moving\s*up/i },
+      { label: "Exploring Reading & Writing", re: /exploring\s*reading/i },
+      { label: "Fifty-Fifty", re: /fifty[\s-]*fifty/i },
+      { label: "New Weaving It Together", re: /weaving\s*it\s*together/i },
+      { label: "LS", re: /\bls\b/i },
+      { label: "ดรุณปฐมวัย", re: /ดรุณ|ปฐมวัย/i }
+    ];
     const $ = id => document.getElementById(id);
 
     const state = {
       role: "user", passCode: "", tab: "plan", docNo: "Pur:6912-001", fiscalYear: "2569",
-      avgDisc: 30, safePct: 0, search: "", reportFilteredOnly: true, orient: "landscape", tableFont: "13.5pt",
+      avgDisc: 30, safePct: 0, search: "", seriesFilter: "",
+      sortState: {
+        plan: { col: "", dir: "asc" },
+        pur: { col: "", dir: "asc" },
+        bep: { col: "", dir: "asc" }
+      },
+      reportFilteredOnly: true, orient: "landscape", tableFont: "13.5pt",
       threshPct: 50, useColor: true, showAiAppendix: true,
       execComment: "1. เห็นควรอนุมัติจัดพิมพ์ตามจำนวนและผู้จัดพิมพ์ (Supplier) ที่เสนอ โดยจัดเก็บต้นทุนและจำนวนพิมพ์รอบนี้เป็นฐานอ้างอิงประจำปี 2569\n2. รายการที่มีสัดส่วนจุดคุ้มทุน (BEP) สูงเกิน 40% ของยอดพิมพ์ ให้ฝ่ายจัดซื้อเจรจาต่อรองราคาต้นทุนกับ Supplier ในรอบการพิมพ์ถัดไป",
       planData: JSON.parse(localStorage.getItem("p_plan") || "[]"),
@@ -277,6 +301,16 @@
       return base + Math.ceil(base * (toNum(state.safePct) / 100));
     }
 
+    function detectSeries(row = {}) {
+      const explicit = String(row.series || "").trim();
+      if (explicit) return explicit;
+      const text = `${row.name || ""} ${row.group || ""}`.trim();
+      for (const p of SERIES_PATTERNS) {
+        if (p.re.test(text)) return p.label;
+      }
+      return "อื่นๆ";
+    }
+
     function getLogoUri() {
       try {
         const c = document.createElement("canvas");
@@ -294,7 +328,7 @@
     }
 
     function normalizeSeriesGroup(row = {}) {
-      const rawGroup = String(row.group || row.series || "").trim();
+      const rawGroup = String(row.group || "").trim();
       const rawName = String(row.name || "").trim();
       const combined = `${rawGroup} ${rawName}`.toLowerCase();
       const isSecondary = /มัธยม|ม\.\s*[1-6]|ภาคกลาง|แบบเรียน|ทั่วไป/.test(combined) || rawGroup === SERIES_SECONDARY;
@@ -314,7 +348,7 @@
       const netPrice = price * (1 - disc / 100), totalCost = qty * cost;
       const bepQty = netPrice > 0 && totalCost > 0 ? Math.ceil(totalCost / netPrice) : 0;
       const expectedRev = qty * netPrice;
-      return { ...row, group: normalizeSeriesGroup(row), discount: disc, netPrice, bepQty, bepMoney: totalCost, expectedRev, expectedProfit: expectedRev - totalCost };
+      return { ...row, group: normalizeSeriesGroup(row), series: detectSeries(row), discount: disc, netPrice, bepQty, bepMoney: totalCost, expectedRev, expectedProfit: expectedRev - totalCost };
     }
 
     function buildBasePrefix(docNo) {
@@ -358,10 +392,49 @@
       localStorage.setItem("p_drive_files", JSON.stringify(state.driveFiles));
     }
 
+    function refreshSeriesDropdown() {
+      const sel = $("seriesFilter");
+      const current = state.seriesFilter;
+      const allRows = state.tab === "plan" ? state.planData : state.data;
+      const set = new Set();
+      allRows.forEach(r => set.add(detectSeries(r)));
+      const sorted = Array.from(set).sort((a, b) => a.localeCompare(b, "th"));
+      sel.innerHTML = `<option value="">📚 ทุกซีรีส์ (${fmtNum(allRows.length)})</option>` +
+        sorted.map(s => `<option value="${s}">${s}</option>`).join("");
+      sel.value = sorted.includes(current) ? current : "";
+      state.seriesFilter = sel.value;
+    }
+
     function getFilteredRows(rows) {
       const q = state.search.trim().toLowerCase();
-      if (!q) return rows;
-      return rows.filter(r => [r.productCode, r.name, normalizeSeriesGroup(r), r.printer, r.remark].some(v => String(v || "").toLowerCase().includes(q)));
+      const sf = state.seriesFilter;
+      return rows.filter(r => {
+        if (sf && detectSeries(r) !== sf) return false;
+        if (!q) return true;
+        return [r.productCode, r.name, detectSeries(r), normalizeSeriesGroup(r), r.printer, r.remark].some(v => String(v || "").toLowerCase().includes(q));
+      });
+    }
+
+    function sortRows(rows, tabKey) {
+      const st = state.sortState[tabKey] || { col: "", dir: "asc" };
+      if (!st.col) return rows;
+      const numCols = new Set(["price", "target", "stock", "recQty", "produceQty", "cost", "bepMoney", "bepQty"]);
+      const dirMul = st.dir === "asc" ? 1 : -1;
+      return rows.slice().sort((a, b) => {
+        let va, vb;
+        if (st.col === "recQty") { va = getRecQty(a); vb = getRecQty(b); }
+        else if (st.col === "series") { va = detectSeries(a); vb = detectSeries(b); }
+        else if (st.col === "group") { va = normalizeSeriesGroup(a); vb = normalizeSeriesGroup(b); }
+        else { va = a[st.col]; vb = b[st.col]; }
+        if (numCols.has(st.col)) return (toNum(va) - toNum(vb)) * dirMul;
+        return String(va || "").localeCompare(String(vb || ""), "th", { numeric: true }) * dirMul;
+      });
+    }
+
+    function sortIcon(tabKey, col) {
+      const st = state.sortState[tabKey];
+      if (!st || st.col !== col) return " <span class='text-slate-400'>⇅</span>";
+      return st.dir === "asc" ? " <span class='text-[#002060]'>▲</span>" : " <span class='text-[#002060]'>▼</span>";
     }
 
     function updateHeaderAndSummary() {
@@ -382,18 +455,68 @@
 
     function renderTable() {
       updateHeaderAndSummary();
+      refreshSeriesDropdown();
       const wrap = $("tableWrap");
       if (state.tab === "plan") {
-        const rows = getFilteredRows(state.planData);
+        const rows = sortRows(getFilteredRows(state.planData), "plan");
         if (!rows.length) { wrap.innerHTML = `<div class="p-12 text-center text-slate-400 font-bold">ยังไม่มีรายการในแผนผลิต — กด "🎯 อัปโหลดเป้าขาย", "📦 อัปโหลดสต๊อก", "☁️ ดึงข้อมูล Cloud" หรือเปิดไฟล์จาก Google Drive</div>`; return; }
-        wrap.innerHTML = `<table class="w-full text-xs border-collapse"><thead class="bg-slate-100 sticky top-0 border-b"><tr><th class="p-2 text-left">กลุ่มชุดหนังสือ</th><th class="p-2 text-left">รหัส</th><th class="p-2 text-left">รายการสินค้า</th><th class="p-2 text-right">ราคาปก (บ.)</th><th class="p-2 text-right">เป้าขาย (เล่ม)</th><th class="p-2 text-right">สต๊อกคงเหลือ (เล่ม)</th><th class="p-2 text-right text-emerald-700">ยอดผลิตแนะนำ (+${fmtNum(state.safePct)}%)</th><th class="p-2 text-center">ลบ</th></tr></thead><tbody class="divide-y">${rows.map(r => {
+        wrap.innerHTML = `<table class="w-full text-xs border-collapse"><thead class="bg-slate-100 sticky top-0 border-b"><tr>
+          <th data-sort="series" class="sortable p-2 text-left whitespace-nowrap">ซีรีส์${sortIcon("plan","series")}</th>
+          <th data-sort="group" class="sortable p-2 text-left whitespace-nowrap">กลุ่มชุดหนังสือ${sortIcon("plan","group")}</th>
+          <th data-sort="productCode" class="sortable p-2 text-left whitespace-nowrap">รหัส${sortIcon("plan","productCode")}</th>
+          <th data-sort="name" class="sortable p-2 text-left whitespace-nowrap">รายการสินค้า${sortIcon("plan","name")}</th>
+          <th data-sort="price" class="sortable p-2 text-right whitespace-nowrap">ราคาปก (บ.)${sortIcon("plan","price")}</th>
+          <th data-sort="target" class="sortable p-2 text-right whitespace-nowrap">เป้าขาย (เล่ม)${sortIcon("plan","target")}</th>
+          <th data-sort="stock" class="sortable p-2 text-right whitespace-nowrap">สต๊อกคงเหลือ (เล่ม)${sortIcon("plan","stock")}</th>
+          <th data-sort="recQty" class="sortable p-2 text-right text-emerald-700 whitespace-nowrap">ยอดผลิตแนะนำ (+${fmtNum(state.safePct)}%)${sortIcon("plan","recQty")}</th>
+          <th class="p-2 text-center">ลบ</th>
+        </tr></thead><tbody class="divide-y">${rows.map(r => {
           const rec = getRecQty(r);
-          return `<tr class="hover:bg-blue-50/40"><td class="p-1.5"><input type="text" data-id="${r.id}" data-f="group" data-t="plan" value="${normalizeSeriesGroup(r)}" class="cell-edit w-36 bg-transparent px-1" /></td><td class="p-1.5"><input type="text" data-id="${r.id}" data-f="productCode" data-t="plan" value="${r.productCode || "-"}" class="cell-edit w-24 bg-transparent px-1" /></td><td class="p-1.5 font-bold text-[#002060]"><input type="text" data-id="${r.id}" data-f="name" data-t="plan" value="${r.name || ""}" class="cell-edit w-64 bg-transparent px-1" /></td><td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="price" data-t="plan" value="${fmtNum(r.price, 0)}" class="cell-edit w-20 text-right bg-transparent px-1" /></td><td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="target" data-t="plan" value="${fmtNum(r.target, 0)}" class="cell-edit w-24 text-right font-bold text-[#002060] bg-blue-50/50 px-1" /></td><td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="stock" data-t="plan" value="${fmtNum(r.stock, 0)}" class="cell-edit w-24 text-right font-bold text-orange-600 bg-orange-50/50 px-1" /></td><td class="p-1.5 text-right font-bold text-emerald-700">${fmtNum(rec, 0)}</td><td class="p-1.5 text-center"><button data-del="${r.id}" data-t="plan" class="del-btn text-red-500 font-bold px-2">×</button></td></tr>`;
+          return `<tr class="hover:bg-blue-50/40">
+            <td class="p-1.5"><input type="text" data-id="${r.id}" data-f="series" data-t="plan" value="${detectSeries(r)}" class="cell-edit w-32 font-semibold text-indigo-700 bg-transparent px-1" /></td>
+            <td class="p-1.5"><input type="text" data-id="${r.id}" data-f="group" data-t="plan" value="${normalizeSeriesGroup(r)}" class="cell-edit w-32 bg-transparent px-1" /></td>
+            <td class="p-1.5"><input type="text" data-id="${r.id}" data-f="productCode" data-t="plan" value="${r.productCode || "-"}" class="cell-edit w-24 bg-transparent px-1" /></td>
+            <td class="p-1.5 font-bold text-[#002060]"><input type="text" data-id="${r.id}" data-f="name" data-t="plan" value="${r.name || ""}" class="cell-edit w-64 bg-transparent px-1" /></td>
+            <td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="price" data-t="plan" value="${fmtNum(r.price, 0)}" class="cell-edit w-20 text-right bg-transparent px-1" /></td>
+            <td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="target" data-t="plan" value="${fmtNum(r.target, 0)}" class="cell-edit w-24 text-right font-bold text-[#002060] bg-blue-50/50 px-1" /></td>
+            <td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="stock" data-t="plan" value="${fmtNum(r.stock, 0)}" class="cell-edit w-24 text-right font-bold text-orange-600 bg-orange-50/50 px-1" /></td>
+            <td class="p-1.5 text-right font-bold text-emerald-700">${fmtNum(rec, 0)}</td>
+            <td class="p-1.5 text-center"><button data-del="${r.id}" data-t="plan" class="del-btn text-red-500 font-bold px-2">×</button></td>
+          </tr>`;
         }).join("")}</tbody></table>`;
       } else {
-        const rows = getFilteredRows(state.data).map(r => calcPurchaseRow(r, state.avgDisc));
+        const tk = state.tab;
+        const rows = sortRows(getFilteredRows(state.data).map(r => calcPurchaseRow(r, state.avgDisc)), tk);
         if (!rows.length) { wrap.innerHTML = `<div class="p-12 text-center text-slate-400 font-bold">ยังไม่มีรายการวิเคราะห์จัดซื้อ — กด "ส่งแผนไปจัดซื้อ" หรือเปิดไฟล์จาก Google Drive</div>`; return; }
-        wrap.innerHTML = `<table class="w-full text-xs border-collapse"><thead class="bg-slate-100 sticky top-0 border-b"><tr><th class="p-2 text-left">กลุ่มชุดหนังสือ</th><th class="p-2 text-left">รหัส</th><th class="p-2 text-left">รายการสินค้า</th><th class="p-2 text-right">ปก (บ.)</th><th class="p-2 text-right">ยอดพิมพ์ (เล่ม)</th><th class="p-2 text-right">ทุน/เล่ม (บ.)</th><th class="p-2 text-right">รวมทุน (บ.)</th><th class="p-2 text-right text-emerald-700">BEP (เล่ม)</th><th class="p-2 text-left">Supplier</th><th class="p-2 text-left">เครดิต</th><th class="p-2 text-left">หมายเหตุ</th><th class="p-2 text-center">ลบ</th></tr></thead><tbody class="divide-y">${rows.map(r => `<tr class="hover:bg-blue-50/40"><td class="p-1.5"><input type="text" data-id="${r.id}" data-f="group" data-t="pur" value="${r.group}" class="cell-edit w-32 bg-transparent px-1" /></td><td class="p-1.5"><input type="text" data-id="${r.id}" data-f="productCode" data-t="pur" value="${r.productCode || "-"}" class="cell-edit w-20 bg-transparent px-1" /></td><td class="p-1.5 font-bold text-[#002060]"><input type="text" data-id="${r.id}" data-f="name" data-t="pur" value="${r.name || ""}" class="cell-edit w-56 bg-transparent px-1" /></td><td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="price" data-t="pur" value="${fmtNum(r.price, 0)}" class="cell-edit w-16 text-right bg-transparent px-1" /></td><td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="produceQty" data-t="pur" value="${fmtNum(r.produceQty, 0)}" class="cell-edit w-24 text-right font-bold text-[#002060] bg-blue-50/50 px-1" /></td><td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="cost" data-t="pur" value="${fmtNum(r.cost, 2)}" class="cell-edit w-20 text-right font-bold text-red-600 bg-amber-50/50 px-1" /></td><td class="p-1.5 text-right font-bold">${fmtNum(r.bepMoney, 0)}</td><td class="p-1.5 text-right font-bold text-emerald-700">${fmtNum(r.bepQty, 0)}</td><td class="p-1.5"><input type="text" data-id="${r.id}" data-f="printer" data-t="pur" value="${r.printer || ""}" class="cell-edit w-28 bg-transparent px-1" /></td><td class="p-1.5"><input type="text" data-id="${r.id}" data-f="creditTerm" data-t="pur" value="${r.creditTerm || ""}" class="cell-edit w-20 bg-transparent px-1" /></td><td class="p-1.5"><input type="text" data-id="${r.id}" data-f="remark" data-t="pur" value="${r.remark || ""}" class="cell-edit w-40 bg-transparent px-1" /></td><td class="p-1.5 text-center"><button data-del="${r.id}" data-t="pur" class="del-btn text-red-500 font-bold px-2">×</button></td></tr>`).join("")}</tbody></table>`;
+        wrap.innerHTML = `<table class="w-full text-xs border-collapse"><thead class="bg-slate-100 sticky top-0 border-b"><tr>
+          <th data-sort="series" class="sortable p-2 text-left whitespace-nowrap">ซีรีส์${sortIcon(tk,"series")}</th>
+          <th data-sort="group" class="sortable p-2 text-left whitespace-nowrap">กลุ่มชุดหนังสือ${sortIcon(tk,"group")}</th>
+          <th data-sort="productCode" class="sortable p-2 text-left whitespace-nowrap">รหัส${sortIcon(tk,"productCode")}</th>
+          <th data-sort="name" class="sortable p-2 text-left whitespace-nowrap">รายการสินค้า${sortIcon(tk,"name")}</th>
+          <th data-sort="price" class="sortable p-2 text-right whitespace-nowrap">ปก (บ.)${sortIcon(tk,"price")}</th>
+          <th data-sort="produceQty" class="sortable p-2 text-right whitespace-nowrap">ยอดพิมพ์ (เล่ม)${sortIcon(tk,"produceQty")}</th>
+          <th data-sort="cost" class="sortable p-2 text-right whitespace-nowrap">ทุน/เล่ม (บ.)${sortIcon(tk,"cost")}</th>
+          <th data-sort="bepMoney" class="sortable p-2 text-right whitespace-nowrap">รวมทุน (บ.)${sortIcon(tk,"bepMoney")}</th>
+          <th data-sort="bepQty" class="sortable p-2 text-right text-emerald-700 whitespace-nowrap">BEP (เล่ม)${sortIcon(tk,"bepQty")}</th>
+          <th data-sort="printer" class="sortable p-2 text-left whitespace-nowrap">Supplier${sortIcon(tk,"printer")}</th>
+          <th data-sort="creditTerm" class="sortable p-2 text-left whitespace-nowrap">เครดิต${sortIcon(tk,"creditTerm")}</th>
+          <th data-sort="remark" class="sortable p-2 text-left whitespace-nowrap">หมายเหตุ${sortIcon(tk,"remark")}</th>
+          <th class="p-2 text-center">ลบ</th>
+        </tr></thead><tbody class="divide-y">${rows.map(r => `<tr class="hover:bg-blue-50/40">
+          <td class="p-1.5"><input type="text" data-id="${r.id}" data-f="series" data-t="pur" value="${r.series}" class="cell-edit w-28 font-semibold text-indigo-700 bg-transparent px-1" /></td>
+          <td class="p-1.5"><input type="text" data-id="${r.id}" data-f="group" data-t="pur" value="${r.group}" class="cell-edit w-28 bg-transparent px-1" /></td>
+          <td class="p-1.5"><input type="text" data-id="${r.id}" data-f="productCode" data-t="pur" value="${r.productCode || "-"}" class="cell-edit w-20 bg-transparent px-1" /></td>
+          <td class="p-1.5 font-bold text-[#002060]"><input type="text" data-id="${r.id}" data-f="name" data-t="pur" value="${r.name || ""}" class="cell-edit w-52 bg-transparent px-1" /></td>
+          <td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="price" data-t="pur" value="${fmtNum(r.price, 0)}" class="cell-edit w-16 text-right bg-transparent px-1" /></td>
+          <td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="produceQty" data-t="pur" value="${fmtNum(r.produceQty, 0)}" class="cell-edit w-24 text-right font-bold text-[#002060] bg-blue-50/50 px-1" /></td>
+          <td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="cost" data-t="pur" value="${fmtNum(r.cost, 2)}" class="cell-edit w-20 text-right font-bold text-red-600 bg-amber-50/50 px-1" /></td>
+          <td class="p-1.5 text-right font-bold">${fmtNum(r.bepMoney, 0)}</td>
+          <td class="p-1.5 text-right font-bold text-emerald-700">${fmtNum(r.bepQty, 0)}</td>
+          <td class="p-1.5"><input type="text" data-id="${r.id}" data-f="printer" data-t="pur" value="${r.printer || ""}" class="cell-edit w-28 bg-transparent px-1" /></td>
+          <td class="p-1.5"><input type="text" data-id="${r.id}" data-f="creditTerm" data-t="pur" value="${r.creditTerm || ""}" class="cell-edit w-20 bg-transparent px-1" /></td>
+          <td class="p-1.5"><input type="text" data-id="${r.id}" data-f="remark" data-t="pur" value="${r.remark || ""}" class="cell-edit w-40 bg-transparent px-1" /></td>
+          <td class="p-1.5 text-center"><button data-del="${r.id}" data-t="pur" class="del-btn text-red-500 font-bold px-2">×</button></td>
+        </tr>`).join("")}</tbody></table>`;
       }
     }
 
@@ -446,7 +569,10 @@
         const price = toNum(getExcelColValue(r, ["ราคาปก", "PRICE_PER_UNIT", "ราคาขาย", "ราคา", "price"]));
         const targetVal = toNum(getExcelColValue(r, ["รวมเป้าหมาย", "TARGET_QTY", "เป้าขาย", "เป้าหมาย", "เป้า", "target"], exMoney));
         const stockVal = toNum(getExcelColValue(r, ["จำนวนคงเหลือ", "สต๊อกคงเหลือ", "คลังยกมา", "คงเหลือ", "สต๊อก", "ยอดพิมพ์", "รายการผลิต", "stock", "inventory", "balance"], exMoney));
-        const group = normalizeSeriesGroup({ group: getExcelColValue(r, ["กลุ่มสินค้า", "กลุ่มชุดหนังสือ", "หมวดหมู่", "หมวด", "กลุ่ม", "group"]), name });
+        const rawGroup = getExcelColValue(r, ["กลุ่มสินค้า", "กลุ่มชุดหนังสือ", "หมวดหมู่", "หมวด", "กลุ่ม", "group"]);
+        const rawSeries = getExcelColValue(r, ["ซีรีส์", "ชุด", "series"]);
+        const group = normalizeSeriesGroup({ group: rawGroup, name });
+        const series = detectSeries({ series: rawSeries, group: rawGroup, name });
 
         const key = makeProductKey(code, name, price);
         if (aggregatedMap.has(key)) {
@@ -454,7 +580,7 @@
           existing.target += targetVal;
           existing.stock += stockVal;
         } else {
-          aggregatedMap.set(key, { group, productCode: code, name, price, target: targetVal, stock: stockVal });
+          aggregatedMap.set(key, { series, group, productCode: code, name, price, target: targetVal, stock: stockVal });
         }
       }
 
@@ -465,10 +591,11 @@
           if (mode === "target") state.planData[idx].target = item.target;
           else if (mode === "stock") state.planData[idx].stock = item.stock;
           else { state.planData[idx].target = item.target; state.planData[idx].stock = item.stock; }
+          if (!state.planData[idx].series) state.planData[idx].series = item.series;
           state.planData[idx].group = normalizeSeriesGroup(state.planData[idx]);
           updatedCount++;
         } else {
-          state.planData.push({ id: Date.now() + Math.random(), group: item.group, productCode: item.productCode, name: item.name, price: item.price, target: mode === "stock" ? 0 : item.target, stock: mode === "target" ? 0 : item.stock });
+          state.planData.push({ id: Date.now() + Math.random(), series: item.series, group: item.group, productCode: item.productCode, name: item.name, price: item.price, target: mode === "stock" ? 0 : item.target, stock: mode === "target" ? 0 : item.stock });
           addedCount++;
         }
       }
@@ -570,7 +697,7 @@
 
     function applyLoadedSnapshot(rawObj, meta) {
       const parsed = typeof rawObj.snapshot === "string" && rawObj.snapshot.trim().startsWith("{") ? JSON.parse(rawObj.snapshot) : rawObj;
-      if (Array.isArray(parsed.planData)) state.planData = parsed.planData.map(p => ({ ...p, group: normalizeSeriesGroup(p) }));
+      if (Array.isArray(parsed.planData)) state.planData = parsed.planData.map(p => ({ ...p, series: detectSeries(p), group: normalizeSeriesGroup(p) }));
       if (Array.isArray(parsed.data)) state.data = parsed.data.map(r => calcPurchaseRow(r, state.avgDisc));
       if (parsed.settings) state.settings = parsed.settings;
       if (parsed.docNo) { state.docNo = parsed.docNo; $("docNoInput").value = parsed.docNo; }
@@ -631,6 +758,15 @@
     });
 
     $("searchInput").oninput = e => { state.search = e.target.value; renderTable(); };
+    $("seriesFilter").onchange = e => { state.seriesFilter = e.target.value; renderTable(); };
+    $("btnAutoSeries").onclick = () => {
+      let cPlan = 0, cData = 0;
+      state.planData = state.planData.map(p => { const s = detectSeries({ ...p, series: "" }); if (s !== p.series) cPlan++; return { ...p, series: s }; });
+      state.data = state.data.map(d => { const s = detectSeries({ ...d, series: "" }); if (s !== d.series) cData++; return { ...d, series: s }; });
+      persistLocal(); renderTable();
+      alert(`🏷️ จัดกลุ่มซีรีส์อัตโนมัติเรียบร้อย\n• แผนผลิต: ปรับปรุง ${fmtNum(cPlan)} รายการ\n• จัดซื้อ/BEP: ปรับปรุง ${fmtNum(cData)} รายการ`);
+    };
+
     $("docNoInput").oninput = e => { state.docNo = e.target.value; updateHeaderAndSummary(); };
     $("fiscalYearInput").oninput = e => { state.fiscalYear = e.target.value; };
     $("avgDiscInput").oninput = e => { state.avgDisc = toNum(e.target.value); renderTable(); };
@@ -658,15 +794,16 @@
     };
     $("btnCloseAiQuick").onclick = () => $("aiQuickModal").classList.add("hidden");
 
-    $("tableWrap").addEventListener("change", e => {
-      if (!e.target.classList.contains("cell-edit")) return;
-      const id = Number(e.target.dataset.id), f = e.target.dataset.f, t = e.target.dataset.t;
-      const val = ["price", "target", "stock", "produceQty", "cost"].includes(f) ? toNum(e.target.value) : e.target.value;
-      const item = (t === "plan" ? state.planData : state.data).find(x => Number(x.id) === id);
-      if (item) { item[f] = f === "group" ? normalizeSeriesGroup({ ...item, group: val }) : val; persistLocal(); renderTable(); }
-    });
-
     $("tableWrap").addEventListener("click", e => {
+      const th = e.target.closest("th[data-sort]");
+      if (th) {
+        const col = th.dataset.sort;
+        const st = state.sortState[state.tab];
+        if (st.col === col) st.dir = st.dir === "asc" ? "desc" : "asc";
+        else { st.col = col; st.dir = "asc"; }
+        renderTable();
+        return;
+      }
       if (!e.target.classList.contains("del-btn")) return;
       const id = Number(e.target.dataset.del), t = e.target.dataset.t;
       if (t === "plan") state.planData = state.planData.filter(x => Number(x.id) !== id);
@@ -674,10 +811,22 @@
       persistLocal(); renderTable();
     });
 
+    $("tableWrap").addEventListener("change", e => {
+      if (!e.target.classList.contains("cell-edit")) return;
+      const id = Number(e.target.dataset.id), f = e.target.dataset.f, t = e.target.dataset.t;
+      const val = ["price", "target", "stock", "produceQty", "cost"].includes(f) ? toNum(e.target.value) : e.target.value;
+      const item = (t === "plan" ? state.planData : state.data).find(x => Number(x.id) === id);
+      if (item) {
+        item[f] = f === "group" ? normalizeSeriesGroup({ ...item, group: val }) : val;
+        if (f === "name" && !item.series) item.series = detectSeries({ name: val, group: item.group });
+        persistLocal(); renderTable();
+      }
+    });
+
     $("btnAddRow").onclick = () => {
       const id = Date.now() + Math.random();
-      if (state.tab === "plan") state.planData.push({ id, group: SERIES_SECONDARY, productCode: "-", name: "รายการใหม่", price: 0, target: 1000, stock: 0 });
-      else state.data.push(calcPurchaseRow({ id, group: SERIES_SECONDARY, productCode: "-", name: "รายการใหม่", price: 0, produceQty: 1000, cost: 0, printer: "", creditTerm: "", remark: "" }, state.avgDisc));
+      if (state.tab === "plan") state.planData.push({ id, series: "อื่นๆ", group: SERIES_SECONDARY, productCode: "-", name: "รายการใหม่", price: 0, target: 1000, stock: 0 });
+      else state.data.push(calcPurchaseRow({ id, series: "อื่นๆ", group: SERIES_SECONDARY, productCode: "-", name: "รายการใหม่", price: 0, produceQty: 1000, cost: 0, printer: "", creditTerm: "", remark: "" }, state.avgDisc));
       persistLocal(); renderTable();
     };
 
@@ -688,8 +837,8 @@
         const qty = getRecQty(p);
         const pKey = makeProductKey(p.productCode, p.name, p.price);
         const exist = state.data.find(d => makeProductKey(d.productCode, d.name, d.price) === pKey);
-        if (exist) { exist.produceQty = qty; exist.target = toNum(p.target); exist.stock = toNum(p.stock); exist.group = normalizeSeriesGroup(p); }
-        else state.data.push(calcPurchaseRow({ id: Date.now() + Math.random(), group: normalizeSeriesGroup(p), productCode: p.productCode || "-", name: p.name, price: toNum(p.price), target: toNum(p.target), stock: toNum(p.stock), produceQty: qty, cost: 0, printer: "", creditTerm: "", remark: "" }, state.avgDisc));
+        if (exist) { exist.produceQty = qty; exist.target = toNum(p.target); exist.stock = toNum(p.stock); exist.series = detectSeries(p); exist.group = normalizeSeriesGroup(p); }
+        else state.data.push(calcPurchaseRow({ id: Date.now() + Math.random(), series: detectSeries(p), group: normalizeSeriesGroup(p), productCode: p.productCode || "-", name: p.name, price: toNum(p.price), target: toNum(p.target), stock: toNum(p.stock), produceQty: qty, cost: 0, printer: "", creditTerm: "", remark: "" }, state.avgDisc));
       }
       persistLocal(); state.tab = "pur"; renderTable();
     };
@@ -825,7 +974,7 @@
     $("btnExportXlsx").onclick = () => {
       const rows = state.data.map((r, i) => {
         const c = calcPurchaseRow(r, state.avgDisc);
-        return { "ลำดับ": i + 1, "กลุ่มชุดหนังสือ": c.group, "รหัสสินค้า": c.productCode, "รายการสินค้า": c.name, "ราคาปก": toNum(c.price), "ยอดพิมพ์": toNum(c.produceQty), "ทุน/เล่ม": toNum(c.cost), "รวมทุน": c.bepMoney, "BEP": c.bepQty, "Supplier": c.printer || "-", "เครดิต": c.creditTerm || "-", "หมายเหตุ": c.remark || "-" };
+        return { "ลำดับ": i + 1, "ซีรีส์": detectSeries(c), "กลุ่มชุดหนังสือ": c.group, "รหัสสินค้า": c.productCode, "รายการสินค้า": c.name, "ราคาปก": toNum(c.price), "ยอดพิมพ์": toNum(c.produceQty), "ทุน/เล่ม": toNum(c.cost), "รวมทุน": c.bepMoney, "BEP": c.bepQty, "Supplier": c.printer || "-", "เครดิต": c.creditTerm || "-", "หมายเหตุ": c.remark || "-" };
       });
       const ws = XLSX.utils.json_to_sheet(rows), wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Purchase_BEP");
