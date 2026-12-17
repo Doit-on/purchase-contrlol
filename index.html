@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Purchase Planning & BEP — V3.5 Starter Kit Edition</title>
+  <title>Purchase Planning & BEP — V3.6 Complete</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
@@ -46,7 +46,7 @@
       <img id="loginLogo" alt="Logo" class="h-24 w-auto object-contain" />
       <div class="flex items-center justify-center gap-2">
         <h1 class="text-2xl font-bold text-[#002060]">Purchase Planning</h1>
-        <span class="bg-[#002060] text-white text-xs font-bold px-3 py-1 rounded-full">V3.5</span>
+        <span class="bg-[#002060] text-white text-xs font-bold px-3 py-1 rounded-full">V3.6</span>
       </div>
       <div id="pingBadge" class="w-full text-xs bg-emerald-50 border border-emerald-200 text-emerald-800 px-3 py-2 rounded-lg flex justify-between items-center">
         <span>⚪ กำลังตรวจสอบเซิร์ฟเวอร์...</span>
@@ -74,7 +74,7 @@
         <div>
           <div class="flex items-center gap-2">
             <h2 class="text-base font-bold text-[#002060]">Purchase Planning & BEP</h2>
-            <span class="bg-violet-100 text-violet-900 text-[11px] font-bold px-2 py-0.5 rounded">V3.5</span>
+            <span class="bg-violet-100 text-violet-900 text-[11px] font-bold px-2 py-0.5 rounded">V3.6</span>
             <span id="roleBadge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900"></span>
           </div>
           <div class="flex items-center gap-2 mt-1 text-xs flex-wrap">
@@ -301,6 +301,13 @@
       return isSecondary ? SERIES_SECONDARY : (rawGroup || SERIES_SECONDARY);
     }
 
+    function makeProductKey(code, name, price) {
+      const c = String(code || "-").trim().toUpperCase().replace(/\s+/g, "");
+      const n = String(name || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const p = toNum(price).toFixed(2);
+      return `${c}|${n}|${p}`;
+    }
+
     function calcPurchaseRow(row, defaultDisc = 30) {
       const price = toNum(row.price), cost = toNum(row.cost), qty = toNum(row.produceQty);
       const disc = row.discount !== undefined && row.discount !== "" ? toNum(row.discount) : toNum(defaultDisc);
@@ -406,48 +413,68 @@
       return "";
     }
 
-    function isSameProductStrict(a, b) {
-      if (!a || !b) return false;
-      const prA = toNum(a.price), prB = toNum(b.price);
-      if (prA > 0 && prB > 0 && prA !== prB) return false;
-      const cA = String(a.productCode || "").trim().toUpperCase();
-      const cB = String(b.productCode || "").trim().toUpperCase();
-      if (cA && cA !== "-" && cB && cB !== "-" && cA === cB) return true;
-      const nA = String(a.name || "").trim().toLowerCase().replace(/\s+/g, " ");
-      const nB = String(b.name || "").trim().toLowerCase().replace(/\s+/g, " ");
-      return Boolean(nA && nB && nA === nB);
+    function sheetToObjectsSmart(ws) {
+      const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+      if (!aoa.length) return [];
+      const headerKeywords = ["รหัส", "ชื่อสินค้า", "รายการสินค้า", "ราคา", "สต๊อก", "คงเหลือ", "เป้า", "ยอดพิมพ์", "ผลิต", "code", "name", "stock", "target"];
+      let headerRowIdx = 0;
+      let bestScore = -1;
+      for (let i = 0; i < Math.min(25, aoa.length); i++) {
+        const rowText = aoa[i].map(cell => String(cell || "").trim().toLowerCase());
+        const score = headerKeywords.filter(kw => rowText.some(t => t.includes(kw))).length;
+        if (score > bestScore) { bestScore = score; headerRowIdx = i; }
+      }
+      const headers = aoa[headerRowIdx].map((h, idx) => String(h || "").trim() || `COL_${idx}`);
+      const result = [];
+      for (let i = headerRowIdx + 1; i < aoa.length; i++) {
+        const rowArr = aoa[i];
+        if (!rowArr || rowArr.every(v => String(v || "").trim() === "")) continue;
+        const obj = {};
+        headers.forEach((h, idx) => { obj[h] = rowArr[idx] !== undefined ? rowArr[idx] : ""; });
+        result.push(obj);
+      }
+      return result;
     }
 
     function mergePlanSheetRows(rawRows, mode) {
       const exMoney = ["บาท", "เงิน", "มูลค่า", "amount", "baht", "value"];
-      let updatedCount = 0, addedCount = 0;
+      const aggregatedMap = new Map();
       for (const r of rawRows) {
         const name = String(getExcelColValue(r, ["รายการสินค้า", "ชื่อสินค้า", "ชื่อหนังสือ", "PRODUCT_NAME", "name"])).trim();
-        if (!name || name.toLowerCase().includes("รวม")) continue;
+        if (!name || /^รวม(\s|ยอด|ทั้งหมด|$)/i.test(name)) continue;
         const code = String(getExcelColValue(r, ["รหัสสินค้า", "PRODUCT_CODE", "รหัส", "code"]) || "-").trim() || "-";
         const price = toNum(getExcelColValue(r, ["ราคาปก", "PRICE_PER_UNIT", "ราคาขาย", "ราคา", "price"]));
         const targetVal = toNum(getExcelColValue(r, ["รวมเป้าหมาย", "TARGET_QTY", "เป้าขาย", "เป้าหมาย", "เป้า", "target"], exMoney));
-        const stockVal = toNum(getExcelColValue(r, ["จำนวนคงเหลือ", "สต๊อกคงเหลือ", "คลังยกมา", "คงเหลือ", "สต๊อก", "stock", "inventory", "balance"], exMoney));
-        const group = normalizeSeriesGroup({ group: getExcelColValue(r, ["กลุ่มสินค้า", "หมวดหมู่", "หมวด", "กลุ่ม", "group"]), name });
+        const stockVal = toNum(getExcelColValue(r, ["จำนวนคงเหลือ", "สต๊อกคงเหลือ", "คลังยกมา", "คงเหลือ", "สต๊อก", "ยอดพิมพ์", "รายการผลิต", "stock", "inventory", "balance"], exMoney));
+        const group = normalizeSeriesGroup({ group: getExcelColValue(r, ["กลุ่มสินค้า", "กลุ่มชุดหนังสือ", "หมวดหมู่", "หมวด", "กลุ่ม", "group"]), name });
 
-        const candidate = { productCode: code, name, price };
-        const idx = state.planData.findIndex(p => isSameProductStrict(p, candidate));
+        const key = makeProductKey(code, name, price);
+        if (aggregatedMap.has(key)) {
+          const existing = aggregatedMap.get(key);
+          existing.target += targetVal;
+          existing.stock += stockVal;
+        } else {
+          aggregatedMap.set(key, { group, productCode: code, name, price, target: targetVal, stock: stockVal });
+        }
+      }
+
+      let updatedCount = 0, addedCount = 0;
+      for (const [key, item] of aggregatedMap.entries()) {
+        const idx = state.planData.findIndex(p => makeProductKey(p.productCode, p.name, p.price) === key);
         if (idx >= 0) {
-          if (mode === "target") state.planData[idx].target = toNum(state.planData[idx].target) + targetVal;
-          else if (mode === "stock") state.planData[idx].stock = toNum(state.planData[idx].stock) + stockVal;
-          else { state.planData[idx].target = toNum(state.planData[idx].target) + targetVal; state.planData[idx].stock = toNum(state.planData[idx].stock) + stockVal; }
-          if (price > 0) state.planData[idx].price = price;
-          if (code !== "-" && (!state.planData[idx].productCode || state.planData[idx].productCode === "-")) state.planData[idx].productCode = code;
+          if (mode === "target") state.planData[idx].target = item.target;
+          else if (mode === "stock") state.planData[idx].stock = item.stock;
+          else { state.planData[idx].target = item.target; state.planData[idx].stock = item.stock; }
           state.planData[idx].group = normalizeSeriesGroup(state.planData[idx]);
           updatedCount++;
         } else {
-          state.planData.push({ id: Date.now() + Math.random(), group, productCode: code, name, price, target: mode === "stock" ? 0 : targetVal, stock: mode === "target" ? 0 : stockVal });
+          state.planData.push({ id: Date.now() + Math.random(), group: item.group, productCode: item.productCode, name: item.name, price: item.price, target: mode === "stock" ? 0 : item.target, stock: mode === "target" ? 0 : item.stock });
           addedCount++;
         }
       }
       persistLocal();
       renderTable();
-      alert(`✅ นำเข้า ${mode === "stock" ? "สต๊อก" : "เป้าขาย"} เรียบร้อยแล้ว\n• อัปเดตรายการเดิม: ${fmtNum(updatedCount)} รายการ\n• เพิ่มรายการใหม่: ${fmtNum(addedCount)} รายการ`);
+      alert(`✅ นำเข้า ${mode === "stock" ? "สต๊อก/รายการผลิต" : "เป้าขาย"} เรียบร้อยแล้ว\n• รวมเป็นรายการเดียว (รหัส+ชื่อ+ราคา): ${fmtNum(aggregatedMap.size)} รายการ\n• อัปเดตรายการเดิม: ${fmtNum(updatedCount)} รายการ\n• เพิ่มรายการใหม่: ${fmtNum(addedCount)} รายการ`);
     }
 
     function handleExcelUpload(file, mode) {
@@ -460,7 +487,7 @@
           $("sheetSelect").innerHTML = wb.SheetNames.map(s => `<option value="${s}">${s}</option>`).join("");
           $("sheetModal").classList.remove("hidden");
         } else {
-          mergePlanSheetRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" }), mode);
+          mergePlanSheetRows(sheetToObjectsSmart(wb.Sheets[wb.SheetNames[0]]), mode);
         }
       };
       reader.readAsBinaryString(file);
@@ -469,7 +496,8 @@
     function renderExecutiveReport() {
       const source = state.reportFilteredOnly ? getFilteredRows(state.data) : state.data;
       const items = source.filter(r => toNum(r.produceQty) > 0).map(r => {
-        const mP = state.planData.find(p => isSameProductStrict(p, r));
+        const rKey = makeProductKey(r.productCode, r.name, r.price);
+        const mP = state.planData.find(p => makeProductKey(p.productCode, p.name, p.price) === rKey);
         return calcPurchaseRow({ ...r, stock: toNum(r.stock) || (mP ? toNum(mP.stock) : 0), target: toNum(r.target) || (mP ? toNum(mP.target) : 0), group: normalizeSeriesGroup(r) }, state.avgDisc);
       });
 
@@ -614,7 +642,7 @@
     $("btnConfirmSheet").onclick = () => {
       if (!state.pendingSheet) return;
       const sName = $("sheetSelect").value;
-      const rows = XLSX.utils.sheet_to_json(state.pendingSheet.wb.Sheets[sName], { defval: "" });
+      const rows = sheetToObjectsSmart(state.pendingSheet.wb.Sheets[sName]);
       mergePlanSheetRows(rows, state.pendingSheet.mode);
       state.pendingSheet = null;
       $("sheetModal").classList.add("hidden");
@@ -624,8 +652,8 @@
       const shorts = state.planData.map(p => ({ ...p, sf: Math.max(0, toNum(p.target) - toNum(p.stock)) })).filter(p => p.sf > 0).sort((a, b) => b.sf - a.sf).slice(0, 10);
       const targets = state.planData.slice().sort((a, b) => toNum(b.target) - toNum(a.target)).slice(0, 10);
       $("aiQuickBody").innerHTML = `
-        <div class="border rounded-xl p-3"><b class="text-red-600 block mb-2">🚨 Top 10 ขาดสต๊อก</b>${shorts.map((s, i) => `<div class="flex justify-between border-b py-1"><span>${i + 1}. ${s.name}</span><b class="text-red-600">ขาด ${fmtNum(s.sf)} เล่ม</b></div>`).join("") || '<div class="text-slate-400">ไม่มีรายการขาดสต๊อก</div>'}</div>
-        <div class="border rounded-xl p-3"><b class="text-blue-700 block mb-2">📈 Top 10 เป้าขายสูงสุด</b>${targets.map((s, i) => `<div class="flex justify-between border-b py-1"><span>${i + 1}. ${s.name}</span><b>${fmtNum(s.target)} เล่ม</b></div>`).join("") || '<div class="text-slate-400">ไม่มีรายการเป้าขาย</div>'}</div>`;
+        <div class="border rounded-xl p-3"><b class="text-red-600 block mb-2">🚨 Top 10 ขาดสต๊อก</b>${shorts.map((s, i) => `<div class="flex justify-between border-b py-1"><span>${fmtNum(i + 1)}. ${s.name}</span><b class="text-red-600">ขาด ${fmtNum(s.sf)} เล่ม</b></div>`).join("") || '<div class="text-slate-400">ไม่มีรายการขาดสต๊อก</div>'}</div>
+        <div class="border rounded-xl p-3"><b class="text-blue-700 block mb-2">📈 Top 10 เป้าขายสูงสุด</b>${targets.map((s, i) => `<div class="flex justify-between border-b py-1"><span>${fmtNum(i + 1)}. ${s.name}</span><b>${fmtNum(s.target)} เล่ม</b></div>`).join("") || '<div class="text-slate-400">ไม่มีรายการเป้าขาย</div>'}</div>`;
       $("aiQuickModal").classList.remove("hidden");
     };
     $("btnCloseAiQuick").onclick = () => $("aiQuickModal").classList.add("hidden");
@@ -658,7 +686,8 @@
       if (!picks.length) return alert("ไม่มีรายการที่มียอดผลิตแนะนำมากกว่า 0");
       for (const p of picks) {
         const qty = getRecQty(p);
-        const exist = state.data.find(d => isSameProductStrict(d, p));
+        const pKey = makeProductKey(p.productCode, p.name, p.price);
+        const exist = state.data.find(d => makeProductKey(d.productCode, d.name, d.price) === pKey);
         if (exist) { exist.produceQty = qty; exist.target = toNum(p.target); exist.stock = toNum(p.stock); exist.group = normalizeSeriesGroup(p); }
         else state.data.push(calcPurchaseRow({ id: Date.now() + Math.random(), group: normalizeSeriesGroup(p), productCode: p.productCode || "-", name: p.name, price: toNum(p.price), target: toNum(p.target), stock: toNum(p.stock), produceQty: qty, cost: 0, printer: "", creditTerm: "", remark: "" }, state.avgDisc));
       }
