@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Purchase Planning & BEP — V3.4 Complete</title>
+  <title>Purchase Planning & BEP — V3.5 Starter Kit Edition</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
@@ -40,12 +40,13 @@
 </head>
 <body class="h-screen flex flex-col overflow-hidden text-slate-800">
 
+  <!-- LOGIN VIEW -->
   <div id="loginView" class="flex-1 flex items-center justify-center p-4">
     <form id="loginForm" class="bg-white p-8 rounded-3xl shadow-xl border-t-8 border-[#002060] w-full max-w-md space-y-4 flex flex-col items-center">
       <img id="loginLogo" alt="Logo" class="h-24 w-auto object-contain" />
       <div class="flex items-center justify-center gap-2">
         <h1 class="text-2xl font-bold text-[#002060]">Purchase Planning</h1>
-        <span class="bg-[#002060] text-white text-xs font-bold px-3 py-1 rounded-full">V3.4</span>
+        <span class="bg-[#002060] text-white text-xs font-bold px-3 py-1 rounded-full">V3.5</span>
       </div>
       <div id="pingBadge" class="w-full text-xs bg-emerald-50 border border-emerald-200 text-emerald-800 px-3 py-2 rounded-lg flex justify-between items-center">
         <span>⚪ กำลังตรวจสอบเซิร์ฟเวอร์...</span>
@@ -57,6 +58,7 @@
     </form>
   </div>
 
+  <!-- MAIN APP VIEW -->
   <div id="mainView" class="hidden flex-1 flex flex-col p-2.5 gap-2 overflow-hidden">
     <div id="activeFileBanner" class="hidden bg-sky-900 text-white px-4 py-1.5 rounded-lg text-xs flex flex-wrap justify-between items-center gap-2">
       <div id="activeFileLabel"></div>
@@ -72,7 +74,7 @@
         <div>
           <div class="flex items-center gap-2">
             <h2 class="text-base font-bold text-[#002060]">Purchase Planning & BEP</h2>
-            <span class="bg-violet-100 text-violet-900 text-[11px] font-bold px-2 py-0.5 rounded">V3.4</span>
+            <span class="bg-violet-100 text-violet-900 text-[11px] font-bold px-2 py-0.5 rounded">V3.5</span>
             <span id="roleBadge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900"></span>
           </div>
           <div class="flex items-center gap-2 mt-1 text-xs flex-wrap">
@@ -126,6 +128,7 @@
     </div>
   </div>
 
+  <!-- SHEET SELECTOR MODAL -->
   <div id="sheetModal" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border-t-8 border-orange-500 p-5 space-y-4 text-xs">
       <h3 class="font-bold text-base text-[#002060]">📄 เลือกชีตจากไฟล์ Excel</h3>
@@ -137,6 +140,7 @@
     </div>
   </div>
 
+  <!-- AI QUICK SUMMARY MODAL -->
   <div id="aiQuickModal" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border-t-8 border-violet-600 p-5 space-y-4 text-xs">
       <div class="flex justify-between items-center">
@@ -147,6 +151,7 @@
     </div>
   </div>
 
+  <!-- SAVE / LOAD DRIVE FILE MODAL -->
   <div id="fileModal" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-4xl max-h-[90vh] rounded-2xl shadow-2xl border-t-8 border-sky-700 flex flex-col overflow-hidden">
       <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
@@ -185,6 +190,7 @@
     </div>
   </div>
 
+  <!-- SUPPLIER MODAL -->
   <div id="suppModal" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-4xl max-h-[88vh] rounded-2xl shadow-2xl border-t-8 border-amber-500 flex flex-col overflow-hidden">
       <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
@@ -204,6 +210,7 @@
     </div>
   </div>
 
+  <!-- EXECUTIVE REPORT MODAL -->
   <div id="reportModal" class="hidden fixed inset-0 bg-slate-900/85 z-50 overflow-y-auto p-4 pt-20">
     <div class="fixed top-2.5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2 rounded-xl shadow-2xl flex flex-wrap items-center gap-2.5 z-[60] max-w-[96vw] border border-slate-700 text-xs">
       <button id="btnToggleScope" class="bg-sky-700 px-2.5 py-1 rounded-lg font-bold">🔎 เฉพาะที่กรอง</button>
@@ -351,9 +358,9 @@
     }
 
     function updateHeaderAndSummary() {
-      $("countPlan").textContent = state.planData.length;
-      $("countPur").textContent = state.data.length;
-      $("countBep").textContent = state.data.length;
+      $("countPlan").textContent = fmtNum(state.planData.length);
+      $("countPur").textContent = fmtNum(state.data.length);
+      $("countBep").textContent = fmtNum(state.data.length);
       const isAdmin = state.passCode === "pass1111";
       $("roleBadge").textContent = isAdmin ? "👑 ADMIN (pass1111)" : `👤 TEAM (${state.passCode})`;
       $("activeFileBanner").classList.toggle("hidden", !state.loadedFile);
@@ -372,51 +379,75 @@
       if (state.tab === "plan") {
         const rows = getFilteredRows(state.planData);
         if (!rows.length) { wrap.innerHTML = `<div class="p-12 text-center text-slate-400 font-bold">ยังไม่มีรายการในแผนผลิต — กด "🎯 อัปโหลดเป้าขาย", "📦 อัปโหลดสต๊อก", "☁️ ดึงข้อมูล Cloud" หรือเปิดไฟล์จาก Google Drive</div>`; return; }
-        wrap.innerHTML = `<table class="w-full text-xs border-collapse"><thead class="bg-slate-100 sticky top-0 border-b"><tr><th class="p-2 text-left">กลุ่มชุดหนังสือ</th><th class="p-2 text-left">รหัส</th><th class="p-2 text-left">รายการสินค้า</th><th class="p-2 text-right">ราคาปก</th><th class="p-2 text-right">เป้าขาย</th><th class="p-2 text-right">สต๊อกคงเหลือ</th><th class="p-2 text-right text-emerald-700">ยอดผลิตแนะนำ (+${state.safePct}%)</th><th class="p-2 text-center">ลบ</th></tr></thead><tbody class="divide-y">${rows.map(r => {
+        wrap.innerHTML = `<table class="w-full text-xs border-collapse"><thead class="bg-slate-100 sticky top-0 border-b"><tr><th class="p-2 text-left">กลุ่มชุดหนังสือ</th><th class="p-2 text-left">รหัส</th><th class="p-2 text-left">รายการสินค้า</th><th class="p-2 text-right">ราคาปก (บ.)</th><th class="p-2 text-right">เป้าขาย (เล่ม)</th><th class="p-2 text-right">สต๊อกคงเหลือ (เล่ม)</th><th class="p-2 text-right text-emerald-700">ยอดผลิตแนะนำ (+${fmtNum(state.safePct)}%)</th><th class="p-2 text-center">ลบ</th></tr></thead><tbody class="divide-y">${rows.map(r => {
           const rec = getRecQty(r);
-          return `<tr class="hover:bg-blue-50/40"><td class="p-1.5"><input data-id="${r.id}" data-f="group" data-t="plan" value="${normalizeSeriesGroup(r)}" class="cell-edit w-36 bg-transparent px-1" /></td><td class="p-1.5"><input data-id="${r.id}" data-f="productCode" data-t="plan" value="${r.productCode || "-"}" class="cell-edit w-24 bg-transparent px-1" /></td><td class="p-1.5 font-bold text-[#002060]"><input data-id="${r.id}" data-f="name" data-t="plan" value="${r.name || ""}" class="cell-edit w-64 bg-transparent px-1" /></td><td class="p-1.5 text-right"><input data-id="${r.id}" data-f="price" data-t="plan" value="${toNum(r.price)}" class="cell-edit w-20 text-right bg-transparent px-1" /></td><td class="p-1.5 text-right"><input data-id="${r.id}" data-f="target" data-t="plan" value="${toNum(r.target)}" class="cell-edit w-24 text-right font-bold text-[#002060] bg-blue-50/50 px-1" /></td><td class="p-1.5 text-right"><input data-id="${r.id}" data-f="stock" data-t="plan" value="${toNum(r.stock)}" class="cell-edit w-24 text-right font-bold text-orange-600 bg-orange-50/50 px-1" /></td><td class="p-1.5 text-right font-bold text-emerald-700">${fmtNum(rec)}</td><td class="p-1.5 text-center"><button data-del="${r.id}" data-t="plan" class="del-btn text-red-500 font-bold px-2">×</button></td></tr>`;
+          return `<tr class="hover:bg-blue-50/40"><td class="p-1.5"><input type="text" data-id="${r.id}" data-f="group" data-t="plan" value="${normalizeSeriesGroup(r)}" class="cell-edit w-36 bg-transparent px-1" /></td><td class="p-1.5"><input type="text" data-id="${r.id}" data-f="productCode" data-t="plan" value="${r.productCode || "-"}" class="cell-edit w-24 bg-transparent px-1" /></td><td class="p-1.5 font-bold text-[#002060]"><input type="text" data-id="${r.id}" data-f="name" data-t="plan" value="${r.name || ""}" class="cell-edit w-64 bg-transparent px-1" /></td><td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="price" data-t="plan" value="${fmtNum(r.price, 0)}" class="cell-edit w-20 text-right bg-transparent px-1" /></td><td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="target" data-t="plan" value="${fmtNum(r.target, 0)}" class="cell-edit w-24 text-right font-bold text-[#002060] bg-blue-50/50 px-1" /></td><td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="stock" data-t="plan" value="${fmtNum(r.stock, 0)}" class="cell-edit w-24 text-right font-bold text-orange-600 bg-orange-50/50 px-1" /></td><td class="p-1.5 text-right font-bold text-emerald-700">${fmtNum(rec, 0)}</td><td class="p-1.5 text-center"><button data-del="${r.id}" data-t="plan" class="del-btn text-red-500 font-bold px-2">×</button></td></tr>`;
         }).join("")}</tbody></table>`;
       } else {
         const rows = getFilteredRows(state.data).map(r => calcPurchaseRow(r, state.avgDisc));
         if (!rows.length) { wrap.innerHTML = `<div class="p-12 text-center text-slate-400 font-bold">ยังไม่มีรายการวิเคราะห์จัดซื้อ — กด "ส่งแผนไปจัดซื้อ" หรือเปิดไฟล์จาก Google Drive</div>`; return; }
-        wrap.innerHTML = `<table class="w-full text-xs border-collapse"><thead class="bg-slate-100 sticky top-0 border-b"><tr><th class="p-2 text-left">กลุ่มชุดหนังสือ</th><th class="p-2 text-left">รหัส</th><th class="p-2 text-left">รายการสินค้า</th><th class="p-2 text-right">ปก</th><th class="p-2 text-right">ยอดพิมพ์</th><th class="p-2 text-right">ทุน/เล่ม</th><th class="p-2 text-right">รวมทุน</th><th class="p-2 text-right text-emerald-700">BEP</th><th class="p-2 text-left">Supplier</th><th class="p-2 text-left">เครดิต</th><th class="p-2 text-left">หมายเหตุ</th><th class="p-2 text-center">ลบ</th></tr></thead><tbody class="divide-y">${rows.map(r => `<tr class="hover:bg-blue-50/40"><td class="p-1.5"><input data-id="${r.id}" data-f="group" data-t="pur" value="${r.group}" class="cell-edit w-32 bg-transparent px-1" /></td><td class="p-1.5"><input data-id="${r.id}" data-f="productCode" data-t="pur" value="${r.productCode || "-"}" class="cell-edit w-20 bg-transparent px-1" /></td><td class="p-1.5 font-bold text-[#002060]"><input data-id="${r.id}" data-f="name" data-t="pur" value="${r.name || ""}" class="cell-edit w-56 bg-transparent px-1" /></td><td class="p-1.5 text-right"><input data-id="${r.id}" data-f="price" data-t="pur" value="${toNum(r.price)}" class="cell-edit w-16 text-right bg-transparent px-1" /></td><td class="p-1.5 text-right"><input data-id="${r.id}" data-f="produceQty" data-t="pur" value="${toNum(r.produceQty)}" class="cell-edit w-20 text-right font-bold text-[#002060] bg-blue-50/50 px-1" /></td><td class="p-1.5 text-right"><input data-id="${r.id}" data-f="cost" data-t="pur" value="${toNum(r.cost)}" class="cell-edit w-20 text-right font-bold text-red-600 bg-amber-50/50 px-1" /></td><td class="p-1.5 text-right font-bold">${fmtNum(r.bepMoney)}</td><td class="p-1.5 text-right font-bold text-emerald-700">${fmtNum(r.bepQty)}</td><td class="p-1.5"><input data-id="${r.id}" data-f="printer" data-t="pur" value="${r.printer || ""}" class="cell-edit w-28 bg-transparent px-1" /></td><td class="p-1.5"><input data-id="${r.id}" data-f="creditTerm" data-t="pur" value="${r.creditTerm || ""}" class="cell-edit w-20 bg-transparent px-1" /></td><td class="p-1.5"><input data-id="${r.id}" data-f="remark" data-t="pur" value="${r.remark || ""}" class="cell-edit w-40 bg-transparent px-1" /></td><td class="p-1.5 text-center"><button data-del="${r.id}" data-t="pur" class="del-btn text-red-500 font-bold px-2">×</button></td></tr>`).join("")}</tbody></table>`;
+        wrap.innerHTML = `<table class="w-full text-xs border-collapse"><thead class="bg-slate-100 sticky top-0 border-b"><tr><th class="p-2 text-left">กลุ่มชุดหนังสือ</th><th class="p-2 text-left">รหัส</th><th class="p-2 text-left">รายการสินค้า</th><th class="p-2 text-right">ปก (บ.)</th><th class="p-2 text-right">ยอดพิมพ์ (เล่ม)</th><th class="p-2 text-right">ทุน/เล่ม (บ.)</th><th class="p-2 text-right">รวมทุน (บ.)</th><th class="p-2 text-right text-emerald-700">BEP (เล่ม)</th><th class="p-2 text-left">Supplier</th><th class="p-2 text-left">เครดิต</th><th class="p-2 text-left">หมายเหตุ</th><th class="p-2 text-center">ลบ</th></tr></thead><tbody class="divide-y">${rows.map(r => `<tr class="hover:bg-blue-50/40"><td class="p-1.5"><input type="text" data-id="${r.id}" data-f="group" data-t="pur" value="${r.group}" class="cell-edit w-32 bg-transparent px-1" /></td><td class="p-1.5"><input type="text" data-id="${r.id}" data-f="productCode" data-t="pur" value="${r.productCode || "-"}" class="cell-edit w-20 bg-transparent px-1" /></td><td class="p-1.5 font-bold text-[#002060]"><input type="text" data-id="${r.id}" data-f="name" data-t="pur" value="${r.name || ""}" class="cell-edit w-56 bg-transparent px-1" /></td><td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="price" data-t="pur" value="${fmtNum(r.price, 0)}" class="cell-edit w-16 text-right bg-transparent px-1" /></td><td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="produceQty" data-t="pur" value="${fmtNum(r.produceQty, 0)}" class="cell-edit w-24 text-right font-bold text-[#002060] bg-blue-50/50 px-1" /></td><td class="p-1.5 text-right"><input type="text" data-id="${r.id}" data-f="cost" data-t="pur" value="${fmtNum(r.cost, 2)}" class="cell-edit w-20 text-right font-bold text-red-600 bg-amber-50/50 px-1" /></td><td class="p-1.5 text-right font-bold">${fmtNum(r.bepMoney, 0)}</td><td class="p-1.5 text-right font-bold text-emerald-700">${fmtNum(r.bepQty, 0)}</td><td class="p-1.5"><input type="text" data-id="${r.id}" data-f="printer" data-t="pur" value="${r.printer || ""}" class="cell-edit w-28 bg-transparent px-1" /></td><td class="p-1.5"><input type="text" data-id="${r.id}" data-f="creditTerm" data-t="pur" value="${r.creditTerm || ""}" class="cell-edit w-20 bg-transparent px-1" /></td><td class="p-1.5"><input type="text" data-id="${r.id}" data-f="remark" data-t="pur" value="${r.remark || ""}" class="cell-edit w-40 bg-transparent px-1" /></td><td class="p-1.5 text-center"><button data-del="${r.id}" data-t="pur" class="del-btn text-red-500 font-bold px-2">×</button></td></tr>`).join("")}</tbody></table>`;
       }
     }
 
-    function mergePlanSheetRows(rawRows, mode) {
-      for (const r of rawRows) {
-        const name = String(r["รายการสินค้า"] || r["ชื่อสินค้า"] || r["PRODUCT_NAME"] || r["ชื่อหนังสือ"] || "").trim();
-        if (!name || name.toLowerCase().includes("รวม")) continue;
-        const code = String(r["รหัสสินค้า"] || r["PRODUCT_CODE"] || "-").trim() || "-";
-        const price = toNum(r["ราคาปก"] || r["PRICE_PER_UNIT"] || r["ราคา"]);
-        const targetVal = toNum(r["เป้าขาย"] || r["TARGET_QTY"] || r["รวมเป้าหมาย"] || r["เป้าหมาย"]);
-        const stockVal = toNum(r["สต๊อก"] || r["คงเหลือ"] || r["จำนวนคงเหลือ"] || r["สต๊อกคงเหลือ"]);
-        const group = normalizeSeriesGroup({ group: r["กลุ่มสินค้า"] || r["หมวด"] || r["กลุ่ม"] || "", name });
+    function getExcelColValue(rowObj, keywords, excludeWords = []) {
+      const keys = Object.keys(rowObj || {});
+      for (const kw of keywords) {
+        const kFound = keys.find(k => k.trim().toLowerCase() === kw.toLowerCase());
+        if (kFound !== undefined && String(rowObj[kFound]).trim() !== "") return rowObj[kFound];
+      }
+      for (const kw of keywords) {
+        const kFound = keys.find(k => {
+          const kl = k.trim().toLowerCase();
+          return kl.includes(kw.toLowerCase()) && !excludeWords.some(ex => kl.includes(ex.toLowerCase()));
+        });
+        if (kFound !== undefined && String(rowObj[kFound]).trim() !== "") return rowObj[kFound];
+      }
+      return "";
+    }
 
-        const idx = state.planData.findIndex(p =>
-          (code !== "-" && String(p.productCode || "").toUpperCase() === code.toUpperCase()) ||
-          String(p.name || "").trim().toLowerCase() === name.toLowerCase()
-        );
+    function isSameProductStrict(a, b) {
+      if (!a || !b) return false;
+      const prA = toNum(a.price), prB = toNum(b.price);
+      if (prA > 0 && prB > 0 && prA !== prB) return false;
+      const cA = String(a.productCode || "").trim().toUpperCase();
+      const cB = String(b.productCode || "").trim().toUpperCase();
+      if (cA && cA !== "-" && cB && cB !== "-" && cA === cB) return true;
+      const nA = String(a.name || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const nB = String(b.name || "").trim().toLowerCase().replace(/\s+/g, " ");
+      return Boolean(nA && nB && nA === nB);
+    }
+
+    function mergePlanSheetRows(rawRows, mode) {
+      const exMoney = ["บาท", "เงิน", "มูลค่า", "amount", "baht", "value"];
+      let updatedCount = 0, addedCount = 0;
+      for (const r of rawRows) {
+        const name = String(getExcelColValue(r, ["รายการสินค้า", "ชื่อสินค้า", "ชื่อหนังสือ", "PRODUCT_NAME", "name"])).trim();
+        if (!name || name.toLowerCase().includes("รวม")) continue;
+        const code = String(getExcelColValue(r, ["รหัสสินค้า", "PRODUCT_CODE", "รหัส", "code"]) || "-").trim() || "-";
+        const price = toNum(getExcelColValue(r, ["ราคาปก", "PRICE_PER_UNIT", "ราคาขาย", "ราคา", "price"]));
+        const targetVal = toNum(getExcelColValue(r, ["รวมเป้าหมาย", "TARGET_QTY", "เป้าขาย", "เป้าหมาย", "เป้า", "target"], exMoney));
+        const stockVal = toNum(getExcelColValue(r, ["จำนวนคงเหลือ", "สต๊อกคงเหลือ", "คลังยกมา", "คงเหลือ", "สต๊อก", "stock", "inventory", "balance"], exMoney));
+        const group = normalizeSeriesGroup({ group: getExcelColValue(r, ["กลุ่มสินค้า", "หมวดหมู่", "หมวด", "กลุ่ม", "group"]), name });
+
+        const candidate = { productCode: code, name, price };
+        const idx = state.planData.findIndex(p => isSameProductStrict(p, candidate));
         if (idx >= 0) {
           if (mode === "target") state.planData[idx].target = toNum(state.planData[idx].target) + targetVal;
           else if (mode === "stock") state.planData[idx].stock = toNum(state.planData[idx].stock) + stockVal;
-          else { state.planData[idx].target += targetVal; state.planData[idx].stock += stockVal; }
+          else { state.planData[idx].target = toNum(state.planData[idx].target) + targetVal; state.planData[idx].stock = toNum(state.planData[idx].stock) + stockVal; }
           if (price > 0) state.planData[idx].price = price;
+          if (code !== "-" && (!state.planData[idx].productCode || state.planData[idx].productCode === "-")) state.planData[idx].productCode = code;
           state.planData[idx].group = normalizeSeriesGroup(state.planData[idx]);
+          updatedCount++;
         } else {
-          state.planData.push({
-            id: Date.now() + Math.random(),
-            group,
-            productCode: code,
-            name,
-            price,
-            target: mode === "stock" ? 0 : targetVal,
-            stock: mode === "target" ? 0 : stockVal
-          });
+          state.planData.push({ id: Date.now() + Math.random(), group, productCode: code, name, price, target: mode === "stock" ? 0 : targetVal, stock: mode === "target" ? 0 : stockVal });
+          addedCount++;
         }
       }
       persistLocal();
       renderTable();
+      alert(`✅ นำเข้า ${mode === "stock" ? "สต๊อก" : "เป้าขาย"} เรียบร้อยแล้ว\n• อัปเดตรายการเดิม: ${fmtNum(updatedCount)} รายการ\n• เพิ่มรายการใหม่: ${fmtNum(addedCount)} รายการ`);
     }
 
     function handleExcelUpload(file, mode) {
@@ -438,7 +469,7 @@
     function renderExecutiveReport() {
       const source = state.reportFilteredOnly ? getFilteredRows(state.data) : state.data;
       const items = source.filter(r => toNum(r.produceQty) > 0).map(r => {
-        const mP = state.planData.find(p => p.name === r.name || (p.productCode && p.productCode !== "-" && p.productCode === r.productCode));
+        const mP = state.planData.find(p => isSameProductStrict(p, r));
         return calcPurchaseRow({ ...r, stock: toNum(r.stock) || (mP ? toNum(mP.stock) : 0), target: toNum(r.target) || (mP ? toNum(mP.target) : 0), group: normalizeSeriesGroup(r) }, state.avgDisc);
       });
 
@@ -458,7 +489,7 @@
 
         const dCls = state.useColor ? (dPct >= state.threshPct ? "txt-green" : "txt-red") : "";
         const sg = diff > 0 ? "+" : "";
-        return `<tr><td class="c">${i + 1}</td><td class="wrap">${it.productCode || "-"}</td><td class="wrap"><b>${it.name}</b></td><td class="r">${fmtNum(pr)}</td><td class="r"><b>${fmtNum(qty)}</b></td><td class="r">${fmtNum(cst, 2)}</td><td class="r"><b>${fmtNum(tc)}</b></td><td class="c">${pr > 0 ? fmtNum((cst / pr) * 100, 1) : "0.0"}%</td><td class="r txt-navy">${fmtNum(it.bepQty)}</td><td class="r">${fmtNum(stk)}</td><td class="r"><b>${fmtNum(avail)}</b></td><td class="r">${fmtNum(tgt)}</td><td class="r ${dCls}">${sg}${fmtNum(diff)}<br>(${sg}${fmtNum(dPct, 1)}%)</td><td class="wrap">${it.printer || "-"}${it.creditTerm ? `<br>(${it.creditTerm})` : ""}</td><td class="wrap editable-cell" contenteditable="true">${it.remark || "-"}</td></tr>`;
+        return `<tr><td class="c">${fmtNum(i + 1)}</td><td class="wrap">${it.productCode || "-"}</td><td class="wrap"><b>${it.name}</b></td><td class="r">${fmtNum(pr)}</td><td class="r"><b>${fmtNum(qty)}</b></td><td class="r">${fmtNum(cst, 2)}</td><td class="r"><b>${fmtNum(tc)}</b></td><td class="c">${pr > 0 ? fmtNum((cst / pr) * 100, 1) : "0.0"}%</td><td class="r txt-navy">${fmtNum(it.bepQty)}</td><td class="r">${fmtNum(stk)}</td><td class="r"><b>${fmtNum(avail)}</b></td><td class="r">${fmtNum(tgt)}</td><td class="r ${dCls}">${sg}${fmtNum(diff)}<br>(${sg}${fmtNum(dPct, 1)}%)</td><td class="wrap">${it.printer || "-"}${it.creditTerm ? `<br>(${it.creditTerm})` : ""}</td><td class="wrap editable-cell" contenteditable="true">${it.remark || "-"}</td></tr>`;
       }).join("");
 
       const tPct = sTgt > 0 ? (sDiff / sTgt) * 100 : 0;
@@ -470,7 +501,7 @@
         const ai1Rows = Array.from(grpMap.values()).map((g, idx) => {
           const gd = g.avail - g.target, gp = g.target > 0 ? (gd / g.target) * 100 : 100, gs = gd > 0 ? "+" : "";
           const gCls = state.useColor ? (gp >= state.threshPct ? "txt-green" : "txt-red") : "";
-          return `<tr><td class="c">${idx + 1}</td><td class="wrap"><b>${g.group}</b> (${g.count} ปก)</td><td class="r">${fmtNum(g.print)}</td><td class="r">${fmtNum(g.stock)}</td><td class="r"><b>${fmtNum(g.avail)}</b></td><td class="r">${fmtNum(g.target)}</td><td class="r ${gCls}">${gs}${fmtNum(gd)} (${gs}${fmtNum(gp, 1)}%)</td><td class="r">${fmtNum(g.cost)}</td><td class="wrap">${gp >= state.threshPct ? `สต๊อกเกินเป้า ${fmtNum(gp, 1)}%` : (gd >= 0 ? "เพียงพอตามเป้าขาย" : "ต่ำกว่าเป้า เฝ้าระวังสต๊อก")}</td></tr>`;
+          return `<tr><td class="c">${fmtNum(idx + 1)}</td><td class="wrap"><b>${g.group}</b> (${fmtNum(g.count)} ปก)</td><td class="r">${fmtNum(g.print)}</td><td class="r">${fmtNum(g.stock)}</td><td class="r"><b>${fmtNum(g.avail)}</b></td><td class="r">${fmtNum(g.target)}</td><td class="r ${gCls}">${gs}${fmtNum(gd)} (${gs}${fmtNum(gp, 1)}%)</td><td class="r">${fmtNum(g.cost)}</td><td class="wrap">${gp >= state.threshPct ? `สต๊อกเกินเป้า ${fmtNum(gp, 1)}%` : (gd >= 0 ? "เพียงพอตามเป้าขาย" : "ต่ำกว่าเป้า เฝ้าระวังสต๊อก")}</td></tr>`;
         }).join("");
 
         let sEnd = 0, sNextP = 0, sNextB = 0, noP = 0;
@@ -479,20 +510,20 @@
           const end = Math.max(0, (toNum(it.produceQty) + toNum(it.stock)) - toNum(it.target));
           const need = Math.max(0, toNum(it.target) - end), nb = need * toNum(it.cost);
           if (need === 0) noP++; sEnd += end; sNextP += need; sNextB += nb;
-          return `<tr><td class="c">${i + 1}</td><td class="wrap"><b>${it.name}</b></td><td class="r txt-navy">${fmtNum(it.bepQty)}</td><td class="wrap">${bp <= 40 ? `<span class="txt-green">ผ่านง่าย (${fmtNum(bp, 1)}%)</span>` : `<span class="txt-red">เฝ้าระวัง (${fmtNum(bp, 1)}%)</span>`}</td><td class="r">${fmtNum(it.target)}</td><td class="r"><b>${fmtNum(end)}</b></td><td class="wrap">${need === 0 ? '<span class="txt-green">ไม่ต้องพิมพ์เพิ่มปีหน้า</span>' : `พิมพ์เพิ่ม ${fmtNum(need)} เล่ม`}</td><td class="r"><b>${fmtNum(need)}</b></td><td class="r"><b>${fmtNum(nb)}</b></td></tr>`;
+          return `<tr><td class="c">${fmtNum(i + 1)}</td><td class="wrap"><b>${it.name}</b></td><td class="r txt-navy">${fmtNum(it.bepQty)}</td><td class="wrap">${bp <= 40 ? `<span class="txt-green">ผ่านง่าย (${fmtNum(bp, 1)}%)</span>` : `<span class="txt-red">เฝ้าระวัง (${fmtNum(bp, 1)}%)</span>`}</td><td class="r">${fmtNum(it.target)}</td><td class="r"><b>${fmtNum(end)}</b></td><td class="wrap">${need === 0 ? '<span class="txt-green">ไม่ต้องพิมพ์เพิ่มปีหน้า</span>' : `พิมพ์เพิ่ม ${fmtNum(need)} เล่ม`}</td><td class="r"><b>${fmtNum(need)}</b></td><td class="r"><b>${fmtNum(nb)}</b></td></tr>`;
         }).join("");
 
         let overC = 0;
         const ai3Rows = items.map((it, i) => {
           const pu = it.netPrice - toNum(it.cost), pp = it.netPrice > 0 ? (pu / it.netPrice) * 100 : 0, safeC = it.netPrice * 0.40, ok = toNum(it.cost) <= safeC;
           if (!ok) overC++;
-          return `<tr><td class="c">${i + 1}</td><td class="wrap"><b>${it.name}</b></td><td class="r">${fmtNum(it.price, 2)}</td><td class="r"><b>${fmtNum(it.netPrice, 2)}</b></td><td class="r">${fmtNum(it.cost, 2)}</td><td class="r ${ok ? "txt-green" : "txt-navy"}">${fmtNum(pu, 2)} บ. (${fmtNum(pp, 1)}%)</td><td class="r"><b>${fmtNum(pu * toNum(it.produceQty))}</b></td><td class="r txt-navy">&le; ${fmtNum(safeC, 2)}</td><td class="wrap">${ok ? '<span class="txt-green">✓ ต้นทุนเหมาะสม</span>' : `<span class="txt-red">⚠️ ต่อรอง &le; ${fmtNum(safeC, 2)} บ.</span>`}</td></tr>`;
+          return `<tr><td class="c">${fmtNum(i + 1)}</td><td class="wrap"><b>${it.name}</b></td><td class="r">${fmtNum(it.price, 2)}</td><td class="r"><b>${fmtNum(it.netPrice, 2)}</b></td><td class="r">${fmtNum(it.cost, 2)}</td><td class="r ${ok ? "txt-green" : "txt-navy"}">${fmtNum(pu, 2)} บ. (${fmtNum(pp, 1)}%)</td><td class="r"><b>${fmtNum(pu * toNum(it.produceQty))}</b></td><td class="r txt-navy">&le; ${fmtNum(safeC, 2)}</td><td class="wrap">${ok ? '<span class="txt-green">✓ ต้นทุนเหมาะสม</span>' : `<span class="txt-red">⚠️ ต่อรอง &le; ${fmtNum(safeC, 2)} บ.</span>`}</td></tr>`;
         }).join("");
 
         aiHtml = `
           <div class="section-box"><div class="section-title">2. บทวิเคราะห์ AI (ส่วนที่ 1): แยกตามกลุ่มชุดหนังสือ (รวมแบบเรียนมัธยม)</div><table class="rpt-table" style="font-size:${state.tableFont};"><colgroup><col style="width:4%;"><col style="width:17%;"><col style="width:9%;"><col style="width:9%;"><col style="width:10%;"><col style="width:9%;"><col style="width:13%;"><col style="width:10%;"><col style="width:19%;"></colgroup><thead><tr><th>ที่</th><th>กลุ่มชุดหนังสือ</th><th>ยอดพิมพ์</th><th>คลังยกมา</th><th>พิมพ์+คลัง</th><th>เป้าขาย</th><th>เกิน/(ขาด)</th><th>งบผลิต(บ.)</th><th>บทวิเคราะห์</th></tr></thead><tbody>${ai1Rows}</tbody></table></div>
-          <div class="section-box"><div class="section-title">3. บทวิเคราะห์ AI (ส่วนที่ 2): ความสามารถผ่าน BEP และงบประมาณปีถัดไป (สมมติฐานขาย 100% ตามเป้า)</div><table class="rpt-table" style="font-size:${state.tableFont};"><colgroup><col style="width:4%;"><col style="width:19%;"><col style="width:8%;"><col style="width:17%;"><col style="width:9%;"><col style="width:9%;"><col style="width:15%;"><col style="width:9%;"><col style="width:10%;"></colgroup><thead><tr><th>ที่</th><th>รายการสินค้า</th><th>BEP</th><th>สถานะ BEP</th><th>ขาย 100%</th><th>คงเหลือยกไป</th><th>แผนปีถัดไป</th><th>พิมพ์ปีหน้า</th><th>งบปีหน้า(บ.)</th></tr></thead><tbody>${ai2Rows}<tr style="background:#f1f5f9;font-weight:bold;"><td colspan="5" class="r">รวมคาดการณ์ปีถัดไป (ปีฐาน ${state.fiscalYear})</td><td class="r">${fmtNum(sEnd)}</td><td class="c">ไม่ต้องพิมพ์ ${noP} ปก</td><td class="r txt-navy">${fmtNum(sNextP)}</td><td class="r txt-red">${fmtNum(sNextB)}</td></tr></tbody></table></div>
-          <div class="section-box"><div class="section-title">4. บทวิเคราะห์ AI (ส่วนที่ 3): กำไรสุทธิจริงและเพดานต้นทุน Supplier แนะนำ</div><table class="rpt-table" style="font-size:${state.tableFont};"><colgroup><col style="width:4%;"><col style="width:18%;"><col style="width:7%;"><col style="width:9%;"><col style="width:8%;"><col style="width:14%;"><col style="width:11%;"><col style="width:9%;"><col style="width:20%;"></colgroup><thead><tr><th>ที่</th><th>รายการสินค้า</th><th>ราคาปก</th><th>สุทธิ(-${state.avgDisc}%)</th><th>ทุนที่ใช้</th><th>กำไรจริง/เล่ม</th><th>กำไรรวม(บ.)</th><th>เพดานทุน</th><th>ข้อเสนอแนะ</th></tr></thead><tbody>${ai3Rows}</tbody></table><div style="font-size:13.5pt;">ผ่านเกณฑ์ BEP ไม่เกิน 40%: <b>${items.length - overC} รายการ</b> | ควรต่อรองลดทุน: <b>${overC} รายการ</b></div></div>`;
+          <div class="section-box"><div class="section-title">3. บทวิเคราะห์ AI (ส่วนที่ 2): ความสามารถผ่าน BEP และงบประมาณปีถัดไป (สมมติฐานขาย 100% ตามเป้า)</div><table class="rpt-table" style="font-size:${state.tableFont};"><colgroup><col style="width:4%;"><col style="width:19%;"><col style="width:8%;"><col style="width:17%;"><col style="width:9%;"><col style="width:9%;"><col style="width:15%;"><col style="width:9%;"><col style="width:10%;"></colgroup><thead><tr><th>ที่</th><th>รายการสินค้า</th><th>BEP</th><th>สถานะ BEP</th><th>ขาย 100%</th><th>คงเหลือยกไป</th><th>แผนปีถัดไป</th><th>พิมพ์ปีหน้า</th><th>งบปีหน้า(บ.)</th></tr></thead><tbody>${ai2Rows}<tr style="background:#f1f5f9;font-weight:bold;"><td colspan="5" class="r">รวมคาดการณ์ปีถัดไป (ปีฐาน ${state.fiscalYear})</td><td class="r">${fmtNum(sEnd)}</td><td class="c">ไม่ต้องพิมพ์ ${fmtNum(noP)} ปก</td><td class="r txt-navy">${fmtNum(sNextP)}</td><td class="r txt-red">${fmtNum(sNextB)}</td></tr></tbody></table></div>
+          <div class="section-box"><div class="section-title">4. บทวิเคราะห์ AI (ส่วนที่ 3): กำไรสุทธิจริงและเพดานต้นทุน Supplier แนะนำ</div><table class="rpt-table" style="font-size:${state.tableFont};"><colgroup><col style="width:4%;"><col style="width:18%;"><col style="width:7%;"><col style="width:9%;"><col style="width:8%;"><col style="width:14%;"><col style="width:11%;"><col style="width:9%;"><col style="width:20%;"></colgroup><thead><tr><th>ที่</th><th>รายการสินค้า</th><th>ราคาปก</th><th>สุทธิ(-${state.avgDisc}%)</th><th>ทุนที่ใช้</th><th>กำไรจริง/เล่ม</th><th>กำไรรวม(บ.)</th><th>เพดานทุน</th><th>ข้อเสนอแนะ</th></tr></thead><tbody>${ai3Rows}</tbody></table><div style="font-size:13.5pt;">ผ่านเกณฑ์ BEP ไม่เกิน 40%: <b>${fmtNum(items.length - overC)} รายการ</b> | ควรต่อรองลดทุน: <b>${fmtNum(overC)} รายการ</b></div></div>`;
       }
 
       const sheet = $("docSheet");
@@ -502,7 +533,7 @@
         <table style="width:100%;border:none;margin-bottom:4px;font-size:14pt;"><tr><td style="border:none;width:58%;"><b>ส่วนงาน:</b> ส่วนงานเลขานุการและจัดซื้อ</td><td style="border:none;width:42%;text-align:right;"><b>วันที่:</b> ${dateStr}</td></tr><tr><td style="border:none;"><b>เรียน:</b> กรรมการผู้จัดการ &nbsp;&nbsp; <b>ผ่าน:</b> ผู้จัดการทั่วไป</td><td style="border:none;text-align:right;"><b>ส่วนลดการค้าเฉลี่ย:</b> ${state.avgDisc}%</td></tr></table>
         <div style="border-top:1.5px solid #000;margin-bottom:6px;"></div>
         <div style="font-weight:bold;font-size:14pt;color:#002060;margin-bottom:2px;">1. ตารางสรุปรายการขออนุมัติผลิต เปรียบเทียบคลังยกมา เป้าขาย และจุดคุ้มทุน (15 คอลัมน์)</div>
-        <table class="rpt-table" style="font-size:${state.tableFont};"><colgroup><col style="width:2.8%;"><col style="width:7.0%;"><col style="width:15.2%;"><col style="width:3.8%;"><col style="width:6.0%;"><col style="width:4.8%;"><col style="width:8.0%;"><col style="width:4.4%;"><col style="width:5.5%;"><col style="width:5.8%;"><col style="width:6.5%;"><col style="width:5.8%;"><col style="width:7.2%;"><col style="width:6.7%;"><col style="width:10.5%;"></colgroup><thead><tr><th>ที่</th><th>รหัส</th><th>รายการสินค้า</th><th>ปก</th><th>ยอดพิมพ์</th><th>ทุน/เล่ม</th><th>รวมทุน(บ.)</th><th>%ปก</th><th>BEP</th><th>คลังยกมา</th><th>พิมพ์+คลัง</th><th>เป้าขาย</th><th>เกิน/(ขาด)</th><th>Supplier</th><th>หมายเหตุ</th></tr></thead><tbody>${rowsHtml}<tr style="background:#f1f5f9;font-weight:bold;"><td colspan="4" class="r">รวมทั้งสิ้น (${items.length} รายการ)</td><td class="r">${fmtNum(sPrint)}</td><td></td><td class="r">${fmtNum(sCost)}</td><td></td><td class="r txt-navy">${fmtNum(sBep)}</td><td class="r">${fmtNum(sStk)}</td><td class="r">${fmtNum(sAvail)}</td><td class="r">${fmtNum(sTgt)}</td><td class="r ${tCls}">${tSg}${fmtNum(sDiff)}<br>(${tSg}${fmtNum(tPct, 1)}%)</td><td colspan="2"></td></tr></tbody></table>
+        <table class="rpt-table" style="font-size:${state.tableFont};"><colgroup><col style="width:2.8%;"><col style="width:7.0%;"><col style="width:15.2%;"><col style="width:3.8%;"><col style="width:6.0%;"><col style="width:4.8%;"><col style="width:8.0%;"><col style="width:4.4%;"><col style="width:5.5%;"><col style="width:5.8%;"><col style="width:6.5%;"><col style="width:5.8%;"><col style="width:7.2%;"><col style="width:6.7%;"><col style="width:10.5%;"></colgroup><thead><tr><th>ที่</th><th>รหัส</th><th>รายการสินค้า</th><th>ปก</th><th>ยอดพิมพ์</th><th>ทุน/เล่ม</th><th>รวมทุน(บ.)</th><th>%ปก</th><th>BEP</th><th>คลังยกมา</th><th>พิมพ์+คลัง</th><th>เป้าขาย</th><th>เกิน/(ขาด)</th><th>Supplier</th><th>หมายเหตุ</th></tr></thead><tbody>${rowsHtml}<tr style="background:#f1f5f9;font-weight:bold;"><td colspan="4" class="r">รวมทั้งสิ้น (${fmtNum(items.length)} รายการ)</td><td class="r">${fmtNum(sPrint)}</td><td></td><td class="r">${fmtNum(sCost)}</td><td></td><td class="r txt-navy">${fmtNum(sBep)}</td><td class="r">${fmtNum(sStk)}</td><td class="r">${fmtNum(sAvail)}</td><td class="r">${fmtNum(sTgt)}</td><td class="r ${tCls}">${tSg}${fmtNum(sDiff)}<br>(${tSg}${fmtNum(tPct, 1)}%)</td><td colspan="2"></td></tr></tbody></table>
         <div class="assumption-banner"><b>📌 สมมติฐาน:</b> กำไรสุทธิรวมเมื่อขายครบยอดพิมพ์ = <b>${fmtNum(sProfit)} บาท</b> | สี เกิน/(ขาด): <span class="txt-green">เขียว &ge; ${state.threshPct}%</span>, <span class="txt-red">แดง &lt; ${state.threshPct}%</span></div>
         ${aiHtml}
         <div class="section-box"><div class="section-title">5. ความเห็นเพิ่มเติม / เงื่อนไขประกอบการขออนุมัติ</div><div id="docEditableComment" class="editable-field" contenteditable="true" style="font-size:14pt;">${String(state.execComment).replace(/\n/g, "<br>")}</div></div>
@@ -517,6 +548,7 @@
       if (parsed.docNo) { state.docNo = parsed.docNo; $("docNoInput").value = parsed.docNo; }
       if (parsed.fiscalYear) { state.fiscalYear = parsed.fiscalYear; $("fiscalYearInput").value = parsed.fiscalYear; }
       if (parsed.avgDisc !== undefined) { state.avgDisc = Number(parsed.avgDisc); $("avgDiscInput").value = state.avgDisc; }
+      if (parsed.safePct !== undefined) { state.safePct = Number(parsed.safePct); $("safePctInput").value = state.safePct; }
       if (parsed.execComment) state.execComment = parsed.execComment;
       if (meta) state.loadedFile = meta;
       persistLocal(); renderTable();
@@ -539,8 +571,8 @@
       try {
         const t0 = Date.now(), res = await apiGet("action=ping"), ms = Date.now() - t0;
         const ok = Boolean(res && (res.ok || res.status === "ok"));
-        $("pingBadge").firstElementChild.textContent = ok ? `🟢 เชื่อมต่อ Server สำเร็จ (${ms}ms)` : "🟡 Server ตอบกลับผิดปกติ";
-        if (showAlert) alert(`✅ เชื่อมต่อสำเร็จ (${ms}ms)`);
+        $("pingBadge").firstElementChild.textContent = ok ? `🟢 เชื่อมต่อ Server สำเร็จ (${fmtNum(ms)}ms)` : "🟡 Server ตอบกลับผิดปกติ";
+        if (showAlert) alert(`✅ เชื่อมต่อสำเร็จ (${fmtNum(ms)}ms)`);
       } catch (err) {
         $("pingBadge").firstElementChild.textContent = "🔴 เชื่อมต่อ Server ไม่สำเร็จ";
         if (showAlert) alert("⚠️ เชื่อมต่อไม่สำเร็จ: " + err.message);
@@ -592,8 +624,8 @@
       const shorts = state.planData.map(p => ({ ...p, sf: Math.max(0, toNum(p.target) - toNum(p.stock)) })).filter(p => p.sf > 0).sort((a, b) => b.sf - a.sf).slice(0, 10);
       const targets = state.planData.slice().sort((a, b) => toNum(b.target) - toNum(a.target)).slice(0, 10);
       $("aiQuickBody").innerHTML = `
-        <div class="border rounded-xl p-3"><b class="text-red-600 block mb-2">🚨 Top 10 ขาดสต๊อก</b>${shorts.map((s, i) => `<div class="flex justify-between border-b py-1"><span>${i + 1}. ${s.name}</span><b class="text-red-600">ขาด ${fmtNum(s.sf)}</b></div>`).join("") || '<div class="text-slate-400">ไม่มีรายการขาดสต๊อก</div>'}</div>
-        <div class="border rounded-xl p-3"><b class="text-blue-700 block mb-2">📈 Top 10 เป้าขายสูงสุด</b>${targets.map((s, i) => `<div class="flex justify-between border-b py-1"><span>${i + 1}. ${s.name}</span><b>${fmtNum(s.target)}</b></div>`).join("") || '<div class="text-slate-400">ไม่มีรายการเป้าขาย</div>'}</div>`;
+        <div class="border rounded-xl p-3"><b class="text-red-600 block mb-2">🚨 Top 10 ขาดสต๊อก</b>${shorts.map((s, i) => `<div class="flex justify-between border-b py-1"><span>${i + 1}. ${s.name}</span><b class="text-red-600">ขาด ${fmtNum(s.sf)} เล่ม</b></div>`).join("") || '<div class="text-slate-400">ไม่มีรายการขาดสต๊อก</div>'}</div>
+        <div class="border rounded-xl p-3"><b class="text-blue-700 block mb-2">📈 Top 10 เป้าขายสูงสุด</b>${targets.map((s, i) => `<div class="flex justify-between border-b py-1"><span>${i + 1}. ${s.name}</span><b>${fmtNum(s.target)} เล่ม</b></div>`).join("") || '<div class="text-slate-400">ไม่มีรายการเป้าขาย</div>'}</div>`;
       $("aiQuickModal").classList.remove("hidden");
     };
     $("btnCloseAiQuick").onclick = () => $("aiQuickModal").classList.add("hidden");
@@ -626,8 +658,8 @@
       if (!picks.length) return alert("ไม่มีรายการที่มียอดผลิตแนะนำมากกว่า 0");
       for (const p of picks) {
         const qty = getRecQty(p);
-        const exist = state.data.find(d => d.name === p.name && toNum(d.price) === toNum(p.price));
-        if (exist) { exist.produceQty = qty; exist.group = normalizeSeriesGroup(p); }
+        const exist = state.data.find(d => isSameProductStrict(d, p));
+        if (exist) { exist.produceQty = qty; exist.target = toNum(p.target); exist.stock = toNum(p.stock); exist.group = normalizeSeriesGroup(p); }
         else state.data.push(calcPurchaseRow({ id: Date.now() + Math.random(), group: normalizeSeriesGroup(p), productCode: p.productCode || "-", name: p.name, price: toNum(p.price), target: toNum(p.target), stock: toNum(p.stock), produceQty: qty, cost: 0, printer: "", creditTerm: "", remark: "" }, state.avgDisc));
       }
       persistLocal(); state.tab = "pur"; renderTable();
@@ -644,7 +676,7 @@
         return calcPurchaseRow({ ...row, printer: matches[0].supplierName, cost: toNum(matches[0].cost), creditTerm: matches[0].creditTerm || row.creditTerm || "" }, state.avgDisc);
       });
       persistLocal(); renderTable();
-      alert(cnt > 0 ? `✅ เลือก Supplier ต้นทุนต่ำสุดให้เรียบร้อย (${cnt} รายการ)` : "ℹ️ ไม่พบรายการที่ตรงกับฐาน Supplier");
+      alert(cnt > 0 ? `✅ เลือก Supplier ต้นทุนต่ำสุดให้เรียบร้อย (${fmtNum(cnt)} รายการ)` : "ℹ️ ไม่พบรายการที่ตรงกับฐาน Supplier");
     };
 
     $("btnPullCloud").onclick = async () => {
@@ -707,7 +739,7 @@
 
     function renderSupplierTable() {
       const list = state.settings.suppliers || [];
-      $("suppTableWrap").innerHTML = !list.length ? `<div class="p-6 text-center text-slate-400 font-bold">ยังไม่มีฐานราคา Supplier</div>` : `<table class="w-full text-xs"><thead class="bg-slate-100 border-b"><tr><th class="p-2 text-left">Supplier</th><th class="p-2 text-left">รายการสินค้า</th><th class="p-2 text-right">ต้นทุน/เล่ม</th><th class="p-2 text-center">เครดิต</th><th class="p-2 text-center">ลบ</th></tr></thead><tbody class="divide-y">${list.map((s, i) => `<tr><td class="p-2 font-bold text-[#002060]">${s.supplierName}</td><td class="p-2">${s.productName}</td><td class="p-2 text-right text-red-600 font-bold">${fmtNum(s.cost, 2)}</td><td class="p-2 text-center">${s.creditTerm || "-"}</td><td class="p-2 text-center"><button data-del-sup="${i}" class="text-red-500 font-bold">×</button></td></tr>`).join("")}</tbody></table>`;
+      $("suppTableWrap").innerHTML = !list.length ? `<div class="p-6 text-center text-slate-400 font-bold">ยังไม่มีฐานราคา Supplier</div>` : `<table class="w-full text-xs"><thead class="bg-slate-100 border-b"><tr><th class="p-2 text-left">Supplier</th><th class="p-2 text-left">รายการสินค้า</th><th class="p-2 text-right">ต้นทุน/เล่ม (บ.)</th><th class="p-2 text-center">เครดิต</th><th class="p-2 text-center">ลบ</th></tr></thead><tbody class="divide-y">${list.map((s, i) => `<tr><td class="p-2 font-bold text-[#002060]">${s.supplierName}</td><td class="p-2">${s.productName}</td><td class="p-2 text-right text-red-600 font-bold">${fmtNum(s.cost, 2)}</td><td class="p-2 text-center">${s.creditTerm || "-"}</td><td class="p-2 text-center"><button data-del-sup="${i}" class="text-red-500 font-bold">×</button></td></tr>`).join("")}</tbody></table>`;
     }
 
     $("btnOpenSuppModal").onclick = () => { renderSupplierTable(); $("suppModal").classList.remove("hidden"); };
